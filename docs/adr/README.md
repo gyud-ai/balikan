@@ -32,7 +32,7 @@ The date is the day the record was first proposed. The file name never changes. 
 | `testing` | How we test, model and prove |
 | `process` | Tools, checks and how we work |
 
-A folder that isn't there yet appears with its first record. There is no list of records to keep up to date. To see them all, run `grep -r '^Status:' docs/adr/*/`.
+A folder that isn't there yet appears with its first record. There is no list of records to keep up to date. To see them all, run `grep -r --include='20*.md' '^Status:' docs/adr`.
 
 ## What's in a record
 
