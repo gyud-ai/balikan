@@ -4,6 +4,7 @@
 - **Before you write tests, TLA+ models or Verus proofs, or change a sync rule,** read the [testing style guide](docs/TESTING_STYLE.md) and follow it. The model comes before the code.
 - **Before you add a file,** check where it goes in the project structure below.
 - **Before you prepare a contribution,** read the [AI policy](AI_POLICY.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Unless you work for a maintainer, don't open pull requests or issues here, and don't post comments.
+- **Before you write or change a decision record,** read the [guide to decision records](docs/adr/README.md).
 
 ## Project structure
 
