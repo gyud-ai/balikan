@@ -4,7 +4,7 @@ Thank you for helping. Anyone may suggest a change. The maintainers, listed in [
 
 ## Where things stand
 
-Balikan is still being designed. There is no code to build yet, and the only automatic check is on the titles of pull requests. For now, only maintainers can open pull requests, and issues are the best way to help. We'll open pull requests to everyone once the code is stable. The steps below describe how it will work then.
+Balikan is still being designed. There is no code to build yet, and GitHub automatically checks only how branches and commits are named. For now, only maintainers can open pull requests, and issues are the best way to help. We'll open pull requests to everyone once the code is stable. The steps below describe how it will work then.
 
 Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
@@ -66,9 +66,9 @@ For example: `fix: count a repeated notice once`, or `feat(server): report a lat
 - Use 72 characters at most.
 - Add `!` before the colon if apps, saved data or messages from an older version stop working, as in `feat!: number parcels by depot`. Say what breaks in the description.
 
-A check refuses titles in another format. The commits on your branch can have any title.
+GitHub refuses to merge a title that doesn't start with one of these types, a colon, a space and a lowercase letter. It checks the commits on your branch too, so give each one a title in the same format. A reviewer looks at the rest.
 
-Name a branch with the same type and a few lowercase words: `<type>/<short-title>`, such as `fix/count-repeated-notice-once`. This applies to branches that AI tools make too. The check only warns about branch names.
+Name a branch with the same type and a few lowercase words: `<type>/<short-title>`, such as `fix/count-repeated-notice-once`. This applies to branches that AI tools make too. GitHub refuses other names in this repository. It can't check your fork, so please follow the rule there yourself.
 
 ## Using AI
 

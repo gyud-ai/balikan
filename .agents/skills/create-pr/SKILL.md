@@ -65,7 +65,7 @@ Then read it again for what must not become public: passwords, keys, real people
 
 ### 5. Write the title and description
 
-The title becomes the title of the commit on `main`, so it follows the format in [CONTRIBUTING.md](../../../CONTRIBUTING.md), such as `fix: count a repeated notice once`. Choose the type from the whole diff, not from the last commit. An automatic check refuses other formats.
+The title becomes the title of the commit on `main`, so it follows the format in [CONTRIBUTING.md](../../../CONTRIBUTING.md), such as `fix: count a repeated notice once`. Choose the type from the whole diff, not from the last commit. Use the format for every commit on the branch too, because GitHub checks them all before a merge.
 
 Fill in the [pull request template](../../../.github/PULL_REQUEST_TEMPLATE.md) from the final diff, not from the plan:
 
@@ -89,7 +89,7 @@ gh pr create --repo gyud-ai/balikan --base main --title "..." --body-file <file>
 
 Add `--draft` if a check fails or something is still undecided. To update a pull request, use `gh pr edit <number>` with the same options, except `--base` and `--draft`.
 
-Read the result back from GitHub, and check that the title check passed. Some tools add text or private links of their own to a description or commit, so check for those and remove them.
+Read the result back from GitHub. Some tools add text or private links of their own to a description or commit, so check for those and remove them.
 
 ### 7. Report
 
