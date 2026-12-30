@@ -1,8 +1,24 @@
-## What this changes, and why
+## What
 
-<!-- From outside: write this part in your own words. A sentence or two is enough. -->
+<!-- Start with one sentence. Then list each part of the project this touches, so nothing in the change is a surprise. -->
 
-## How it was tested
+## Why
+
+<!-- What problem does this solve? From outside: write this part in your own words. A sentence or two is enough.
+     Link the issue or decision record it belongs to. Write "Closes #12" only if this finishes issue 12. -->
+
+## Tests
+
+<!-- What did you run, and what was the result? Say what you didn't run, and why. If there's nothing to test, say so. -->
+
+## Risk
+
+<!-- What could go wrong, and for whom? How would we undo it? Point out changes to sync rules, the message format,
+     encryption, models, stored data or CI. "Low, only documents" is fine if it's true. -->
+
+## Notes for the reviewer
+
+<!-- Optional: where to start reading, or what you're unsure about. Delete this section if you don't need it. -->
 
 ## How AI was used
 
