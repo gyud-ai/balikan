@@ -66,7 +66,7 @@ For example: `fix: count a repeated notice once`, or `feat(server): report a lat
 - Use 72 characters at most.
 - Add `!` before the colon if apps, saved data or messages from an older version stop working, as in `feat!: number parcels by depot`. Say what breaks in the description.
 
-GitHub refuses to merge a title that doesn't start with one of these types, a colon, a space and a lowercase letter. It checks the commits on your branch too, so give each one a title in the same format. A reviewer looks at the rest.
+GitHub refuses to merge a title that doesn't use this format and one of these types, or whose description doesn't start with a lowercase letter. It checks the commits on your branch too, so give each one a title in the same format. A reviewer looks at the rest.
 
 Name a branch with the same type and a few lowercase words: `<type>/<short-title>`, such as `fix/count-repeated-notice-once`. This applies to branches that AI tools make too. GitHub refuses other names in this repository. It can't check your fork, so please follow the rule there yourself.
 
