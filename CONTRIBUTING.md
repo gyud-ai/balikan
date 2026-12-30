@@ -18,6 +18,7 @@ Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 - **The top folder** holds the documents people look for first, such as the README, this guide and the policies.
 - **`.github/`** holds the GitHub templates, the list of maintainers and the automatic checks (CI).
+- **`.agents/`** holds instructions for AI agents, called skills. **`.claude/`** links to them.
 - **`docs/`** holds all other documents, such as the style guides.
 - **`docs/adr/`** holds architecture decision records (ADRs): what we decided, and why.
 - **`docs/specs/`** holds specifications and long-term plans.
