@@ -35,7 +35,7 @@ If you need end-to-end encryption, phones or browsers, look at [teisync](https:/
 
 | What | How | Today |
 |---|---|---|
-| The sync rules, including crashes, retries and restores | Modeled in TLA+ before we build them | No models yet |
+| The sync rules, including crashes, retries and restores | Modeled in TLA+ before we build them | [First models](models/README.md), with their limits. They don't cover every rule yet |
 | The most important rules in the code | Proved with Verus | Not started |
 | Steps that aren't allowed | Rust's types, so that they don't compile | Not started |
 | Reading messages from outside | Fuzzing | Not started |

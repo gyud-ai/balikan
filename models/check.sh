@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Checks the three models with TLC. Needs Java 11 or later and tla2tools.jar.
+#   TLA2TOOLS_JAR=path/to/tla2tools.jar ./check.sh [RestoredServer|ConcurrentEdits|GroupedChanges]
+# TLC_WORKERS limits the processors (default 1). HEAP sets the memory (default 4g).
+# Random runs are counted for each worker, so more workers do more of them.
+# Every rule is on in the .cfg files. Then each rule is switched off, and its promise must break.
+set -uo pipefail
+cd "$(dirname "$0")"
+jar="${TLA2TOOLS_JAR:-$HOME/.local/share/tla/tla2tools.jar}"; java="${JAVA:-java}"; only="${1:-}"
+[[ -f "$jar" ]] || { echo "tla2tools.jar not found: set TLA2TOOLS_JAR" >&2; exit 1; }
+meta="$(mktemp -d "${META:-${TMPDIR:-/tmp}}/tlc.XXXXXX")" || exit 1; trap 'rm -rf "$meta"' EXIT; failed=0
+
+# config MODEL "K=V;K=V" INVARIANT|all  : the model's .cfg with some constants changed
+config() {
+  local edits=() kv; local IFS=';'
+  for kv in $2; do edits+=(-e "s/^    ${kv%%=*} = .*/    ${kv%%=*} = ${kv#*=}/"); done
+  if [[ "$3" == all ]]; then sed "${edits[@]:-s/^//}" "$1.cfg"
+  else { sed -n '1,/^CHECK_DEADLOCK/p' "$1.cfg" | sed "${edits[@]:-s/^//}"; echo "INVARIANT $3"; }; fi
+}
+# Prints what TLC prints, and returns its exit status.
+tlc() {
+  local code
+  "$java" -XX:+UseParallelGC "-Xmx${HEAP:-4g}" -jar "$jar" -metadir "$meta/run" -workers "${TLC_WORKERS:-1}" "$@" 2>&1; code=$?
+  rm -rf "$meta/run"; return "$code"
+}
+
+# Holds only if TLC says that it finished. TLC doesn't print how many random runs it did, but each
+# one checks at least one state, so fewer states than runs means that it stopped early.
+holds() { # MODEL "K=V" [random runs]
+  config "$1" "$2" all > "$meta/c.cfg"
+  local out code states=""; out="$(tlc ${3:+-simulate num=$3 -depth 60} -config "$meta/c.cfg" "$1.tla")"; code=$?
+  if [[ -n "${3:-}" ]]; then
+    grep -q '^Finished in ' <<<"$out" &&
+      states="$(sed -nE 's/^Progress: ([0-9,]+) states checked.*/\1/p' <<<"$out" | tail -1 | tr -d ,)"
+    [[ -n "$states" ]] && (( states >= $3 )) || states=""
+  elif grep -q '^Model checking completed. No error has been found.' <<<"$out"; then
+    states="$(sed -nE 's/^[0-9,]+ states generated, ([0-9,]+) distinct states found, 0 states left on queue\.$/\1/p' <<<"$out")"
+  fi
+  if grep -q "Error" <<<"$out"; then echo "BROKEN   $1 $2: $(grep -m1 'Error' <<<"$out")"; failed=1
+  elif [[ "$code" != 0 || -z "$states" ]]; then
+    echo "NOT DONE $1 $2: TLC didn't finish (exit status $code): $(tail -1 <<<"$out")"; failed=1
+  elif [[ -n "${3:-}" ]]; then echo "holds    $1 $2: $3 random runs for each worker, $states states"
+  else echo "holds    $1 $2: all $states states"; fi
+}
+breaks() { # MODEL "K=V" INVARIANT [random runs]
+  config "$1" "$2" "$3" > "$meta/c.cfg"
+  if grep -q "Invariant $3 is violated" <<<"$(tlc ${4:+-simulate num=$4 -depth 60} -config "$meta/c.cfg" "$1.tla")"
+  then echo "${5:-breaks}   $1 $2: $3"; else echo "NOT ${5:-BROKEN} $1 $2: $3"; failed=1; fi
+}
+wanted() { [[ -z "$only" || "$only" == "$1" ]]; }
+
+if wanted ConcurrentEdits; then m=ConcurrentEdits
+  holds $m "MaxEdits=2"
+  holds $m "MaxEdits=2;POLICY=\"last\""
+  holds $m "MaxEdits=5;MaxBack=2;Fields={\"x\", \"y\"}" 30000
+  holds $m "MaxEdits=5;MaxBack=2;POLICY=\"last\"" 30000
+  breaks $m "NAMES=FALSE" NeverBlind
+  breaks $m "AGAIN=FALSE" NothingVanishes
+  breaks $m "REPORT=FALSE;POLICY=\"last\"" ClashesReported
+  breaks $m "CHECKED=FALSE" NeverBlind
+  breaks $m "SETTLES=FALSE;MaxEdits=4;MaxBack=2" NeverTwice 60000
+  breaks $m "" NotAskedLater "" limit
+  for w in Clash Again Used Declined TooLate QuietAfter; do breaks $m "" "WitnessNo$w" "" reached; done
+fi
+if wanted GroupedChanges; then m=GroupedChanges
+  holds $m "MaxChanges=2"
+  holds $m "MaxBack=0"
+  holds $m "MaxChanges=5;MaxBack=2" 30000
+  breaks $m "ONE=FALSE;MaxChanges=4;MaxBack=0" WholeOrNot
+  breaks $m "ALLWAIT=FALSE" WholeOrNot
+  breaks $m "FOLLOW=FALSE" FollowersKept
+  breaks $m "MISSING=FALSE" FollowersKept
+  breaks $m "STAYS=FALSE" AcceptedStays
+  for w in PartClash Followed Closed QuietAfter; do breaks $m "" "WitnessNo$w" "" reached; done
+fi
+if wanted RestoredServer; then m=RestoredServer
+  large="MaxChanges=4;MaxBackups=3;MaxRestores=2;MaxLost=1"
+  # Two computers with two changes and a backup are far too many states to search them all.
+  holds $m "MaxChanges=1;MaxBackups=1"
+  holds $m "PCs={1};MaxBackups=1;MaxKept=1"
+  holds $m "$large" 100000
+  for r in KEEP:NothingLost KEEPLONG:NothingLost NEWHISTORY:SameCopy UNIQUE:SameCopy ASIDE:OthersWorkKept \
+           INSTEP:SameCopy; do
+    breaks $m "$large;${r%%:*}=FALSE" "${r##*:}" 500000; done
+  breaks $m "MaxFailovers=0;MaxBackups=1;TOMBSTONES=FALSE" DeletedStaysDeleted 500000
+  breaks $m "PCs={1};MaxRestores=0;OLDEST=FALSE" NothingLost 500000
+  for w in Again Found Pruned Behind TookOver Twice; do
+    breaks $m "$large" "WitnessNo$w" 500000 reached; done
+fi
+[[ "$failed" == 0 ]] && echo "everything as expected" || { echo "not as expected"; exit 1; }
