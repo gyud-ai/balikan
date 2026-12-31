@@ -228,7 +228,9 @@ NothingVanishes == Quiet => \A p \in PCs : Mine(p) \subseteq srv.done
 \* Every computer shows the same.
 SameEverywhere == Quiet => \A p \in PCs : \A f \in Fields : pc[p].copy[f].w = srv.fld[f].w
 
-\* A value that someone replaced without having seen it is reported, on every computer.
+\* Every clash that the server has a report of is reported on every computer. A restore can erase
+\* a report that a computer hasn't received. If the edits then arrive in another order, there may
+\* be no clash to find, and that computer never hears about it.
 ClashesReported == Quiet => \A p \in PCs : srv.clashes \subseteq pc[p].clashes
 
 \* Under "wait", no value is replaced by someone, or by a decision, that didn't know of it.

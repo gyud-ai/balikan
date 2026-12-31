@@ -225,7 +225,9 @@ NeverBlind == blind = {}
 \* What waits or was refused is shown on every computer.
 WaitingShown == Quiet => \A p \in PCs : Waiting \subseteq pc[p].waiting
 
-\* What was accepted is never refused later. It may have to wait.
+\* Once a computer has received the answer that its change was accepted, that change is never
+\* refused later. It may have to wait. If the answer was lost and the server was then restored,
+\* the change can still be refused.
 AcceptedStays == turned = {}
 
 \* Nothing is refused only because what it was made on waits, or isn't back after a restore. (A

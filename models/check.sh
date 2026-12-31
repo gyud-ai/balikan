@@ -5,10 +5,19 @@
 # Random runs are counted for each worker, so more workers do more of them.
 # Every rule is on in the .cfg files. Then each rule is switched off, and its promise must break.
 set -uo pipefail
-cd "$(dirname "$0")"
-jar="${TLA2TOOLS_JAR:-$HOME/.local/share/tla/tla2tools.jar}"; java="${JAVA:-java}"; only="${1:-}"
+only="${1:-}"
+case "$only" in
+  ""|RestoredServer|ConcurrentEdits|GroupedChanges) ;;
+  *) echo "no model is called \"$only\": use RestoredServer, ConcurrentEdits, GroupedChanges or no name" >&2; exit 1 ;;
+esac
+# A relative path counts from where the script was called. A bare name such as java stays as it is.
+from_here() { if [[ "$1" == /* ]]; then echo "$1"; else echo "$PWD/$1"; fi; }
+jar="$(from_here "${TLA2TOOLS_JAR:-$HOME/.local/share/tla/tla2tools.jar}")"
+META="$(from_here "${META:-${TMPDIR:-/tmp}}")"
+java="${JAVA:-java}"; [[ "$java" != */* ]] || java="$(from_here "$java")"
+cd "$(dirname "$0")" || exit 1
 [[ -f "$jar" ]] || { echo "tla2tools.jar not found: set TLA2TOOLS_JAR" >&2; exit 1; }
-meta="$(mktemp -d "${META:-${TMPDIR:-/tmp}}/tlc.XXXXXX")" || exit 1; trap 'rm -rf "$meta"' EXIT; failed=0
+meta="$(mktemp -d "$META/tlc.XXXXXX")" || exit 1; trap 'rm -rf "$meta"' EXIT; failed=0
 
 # config MODEL "K=V;K=V" INVARIANT|all  : the model's .cfg with some constants changed
 config() {

@@ -16,7 +16,7 @@ Two computers edit the same record, online and offline. Answers get lost, and th
 **Promises:**
 
 - Every edit reaches the server, and everyone who has caught up sees the same values.
-- A clash that the `last` policy settled is reported on every computer.
+- A clash that the `last` policy settled is reported on every computer that catches up while the server still has the report. A restore can erase a report that not everyone has received. If the edits then arrive in another order, there may be no clash to find, and a computer that missed the report never hears about it.
 - Under `wait`, nobody's value is replaced by someone who hadn't seen it.
 - An edit that was replaced doesn't come back by itself.
 
@@ -30,7 +30,7 @@ One change touches several records, while someone else edits one of them. The ex
 
 - A change goes in whole or not at all.
 - The rule about open folders always holds, on the server and on every computer.
-- What was accepted is never refused later, though it may have to wait.
+- Once a computer has received the answer that its change was accepted, that change is never refused later, though it may have to wait. If the answer was lost and the server was then restored, the change can still be refused.
 - Work isn't refused only because it builds on a change that waits, or on one that a restore undid.
 
 **Leaves out:** deciding about what waits, clocks, and changes that share no record.
@@ -45,7 +45,7 @@ The server goes back in time, because a second server takes over or a backup is 
 - What a computer once received from the server isn't lost while that computer exists.
 - No change runs twice.
 - A computer that has caught up has exactly the server's records.
-- A deleted record stays deleted.
+- A deleted record stays deleted while the server has the deletion. If a restore takes the server back to before the deletion, the record is there again until the computer that deleted it sends the deletion again.
 
 **Leaves out:** edits and conflicts, clocks, who may sync, two servers running at once, and history numbers that repeat.
 
@@ -65,7 +65,7 @@ You need Java 11 or later, and `tla2tools.jar` from the [TLA+ releases](https://
 TLA2TOOLS_JAR=path/to/tla2tools.jar models/check.sh ConcurrentEdits
 ```
 
-Name one model, or none to check all three. These settings are optional:
+Name one model, or none to check all three. A relative path counts from the folder you're in. These settings are optional:
 
 | Setting | What it does | If you leave it out |
 |---|---|---|
