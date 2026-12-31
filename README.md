@@ -43,6 +43,19 @@ If you need end-to-end encryption, phones or browsers, look at [teisync](https:/
 
 Models and proofs have limits. A model covers only the cases it describes, and a proof covers only what it states. We'll publish those limits beside each result, and we won't claim a check before it has passed. The [testing style guide](docs/TESTING_STYLE.md) explains how we use each method.
 
+## Building and checking
+
+The only code so far is a few basic types, such as IDs and version numbers, in `crates/balikan-core`. It doesn't sync anything yet. With the latest stable [Rust](https://rust-lang.org/tools/install/), run:
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
+cargo doc --workspace --all-features --no-deps --locked
+```
+
+GitHub runs the same checks on Linux, macOS and Windows.
+
 ## Taking part
 
 - **Questions, ideas and problems:** open an issue. Comments on the design are especially useful now.
