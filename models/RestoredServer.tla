@@ -257,8 +257,10 @@ Position(i) == CHOOSE k \in DOMAIN srv.log : srv.log[k] = i
 Live(i) == \* whether the record that change i added is there
     /\ i \in Log
     /\ \A d \in Log : made[d].del = i => ~TOMBSTONES /\ Position(d) < Position(i)
-\* While the server has a deletion, the record is gone. A restore to before the deletion brings the
-\* record back, until the computer that deleted it sends the deletion again.
+\* While the server has a deletion, the record is gone. A restore to a time after the record was
+\* added but before it was deleted brings it back. The record is gone again when the computer that
+\* deleted it sends the deletion again, or when someone deletes it anew. If that computer is lost,
+\* its deletion can't be sent again.
 DeletedStaysDeleted == \A d \in Log : made[d].del # None => ~Live(made[d].del)
 
 (* Witnesses: each must be violated, or the model never gets there. *)

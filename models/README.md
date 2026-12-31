@@ -45,7 +45,7 @@ The server goes back in time, because a second server takes over or a backup is 
 - What a computer once received from the server isn't lost while that computer exists.
 - No change runs twice.
 - A computer that has caught up has exactly the server's records.
-- A deleted record stays deleted while the server has the deletion. If a restore takes the server back to before the deletion, the record is there again until the computer that deleted it sends the deletion again.
+- A deleted record stays deleted while the server has the deletion. If a restore takes the server back to a time after the record was added but before it was deleted, the record is there again. The record is gone again when the computer that deleted it sends the deletion again, or when someone deletes it anew. If that computer is lost, its deletion can't be sent again.
 
 **Leaves out:** edits and conflicts, clocks, who may sync, two servers running at once, and history numbers that repeat.
 
