@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Checks the three models with TLC. Needs Java 11 or later and tla2tools.jar.
-#   TLA2TOOLS_JAR=path/to/tla2tools.jar ./check.sh [RestoredServer|ConcurrentEdits|GroupedChanges]
+# Checks the four models with TLC. Needs Java 11 or later and tla2tools.jar.
+#   TLA2TOOLS_JAR=path/to/tla2tools.jar ./check.sh [RestoredServer|ConcurrentEdits|GroupedChanges|LatestEditWins]
 # TLC_WORKERS limits the processors (default 1). HEAP sets the memory (default 4g).
 # Random runs are counted for each worker, so more workers do more of them.
 # Every rule is on in the .cfg files. Then each rule is switched off, and its promise must break.
 set -uo pipefail
 only="${1:-}"
 case "$only" in
-  ""|RestoredServer|ConcurrentEdits|GroupedChanges) ;;
-  *) echo "no model is called \"$only\": use RestoredServer, ConcurrentEdits, GroupedChanges or no name" >&2; exit 1 ;;
+  ""|RestoredServer|ConcurrentEdits|GroupedChanges|LatestEditWins) ;;
+  *) echo "no model is called \"$only\": use RestoredServer, ConcurrentEdits, GroupedChanges, LatestEditWins or no name" >&2; exit 1 ;;
 esac
 # A relative path counts from where the script was called. A bare name such as java stays as it is.
 from_here() { if [[ "$1" == /* ]]; then echo "$1"; else echo "$PWD/$1"; fi; }
@@ -85,6 +85,38 @@ if wanted GroupedChanges; then m=GroupedChanges
   breaks $m "MISSING=FALSE" FollowersKept
   breaks $m "STAYS=FALSE" AcceptedStays
   for w in PartClash Followed Closed QuietAfter; do breaks $m "" "WitnessNo$w" "" reached; done
+fi
+if wanted LatestEditWins; then m=LatestEditWins
+  two="PCs={1, 2}"; windows="PCs={1};Windows={1, 2}"; large="Windows={1, 2};MaxEdits=5;MaxTime=5"
+  holds $m ""
+  holds $m "$two;Windows={1, 2}"
+  holds $m "$two;MaxEdits=2;CLOCKS=TRUE"
+  holds $m "$windows;CLOCKS=TRUE"
+  holds $m "$two;LATEREADS=TRUE"
+  holds $m "$two;MaxValues=2;RESENT=TRUE;MaxBack=1;LATEREADS=TRUE"
+  holds $m "$two;MaxEdits=2;CLOCKS=TRUE;RESENT=TRUE;MaxBack=1"
+  holds $m "$large" 30000
+  holds $m "$large;CLOCKS=TRUE" 10000
+  holds $m "$large;RESENT=TRUE;MaxBack=1;LATEREADS=TRUE" 10000
+  holds $m "$large;CLOCKS=TRUE;RESENT=TRUE;MaxBack=1" 10000
+  breaks $m "$windows;SKIPS=FALSE" NothingSilent
+  breaks $m "$windows;SKIPS=FALSE;CLOCKS=TRUE" NothingSilent
+  breaks $m "$two;Windows={1, 2};MaxEdits=4;SKIPS=FALSE" SilentOnlyIfTimesFall 500000
+  breaks $m "LATER=FALSE" OrderDoesNotMatter
+  breaks $m "$two;LATER=FALSE;AFTER=FALSE" KnowingComesFirst
+  breaks $m "$two;COVERED=FALSE;RESENT=TRUE" NoFalseAlarm
+  for r in INORDER:SkipsAreFew ATREAD:NothingSilent SHOWN:NothingSilent EACHTOLD:NothingSilent \
+           REPORT:NothingSilent \
+           LATEST:OrderDoesNotMatter TIE:OrderDoesNotMatter LATEST:LatestComesFirst TIE:LatestComesFirst \
+           LATEST:ReasonsAreTrue AFTER:NoFalseAlarm BOTH:NoFalseAlarm \
+           SAME:NoFalseAlarm DELETION:DeletionWins FORGOOD:DeletedStaysDeleted; do
+    breaks $m "$two;${r%%:*}=FALSE" "${r##*:}"; done
+  breaks $m "$two;RESENT=TRUE" NothingSilent "" limit
+  for w in Tie ThreeApart SameValue EditOfDeleted EarlyDeletion LateArrival OldForm; do
+    breaks $m "" "WitnessNo$w" "" reached; done
+  for w in TwoWindows Skip; do breaks $m "$windows" "WitnessNo$w" "" reached; done
+  breaks $m "PCs={1};CLOCKS=TRUE" WitnessNoPastLimit "" reached
+  breaks $m "$two;MaxEdits=2;RESENT=TRUE;MaxBack=1" WitnessNoSecondTime "" reached
 fi
 if wanted RestoredServer; then m=RestoredServer
   large="MaxChanges=4;MaxBackups=3;MaxRestores=2;MaxLost=1"
