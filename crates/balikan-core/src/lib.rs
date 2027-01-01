@@ -9,5 +9,5 @@ mod id;
 mod position;
 
 pub use counter::{ChangeNumber, CounterError, UsedUp, Version};
-pub use id::{AllZero, ChangeId, HistoryNumber, StreamId};
+pub use id::{AllZero, ChangeId, HistoryNumber, NotUuidV4, StreamId};
 pub use position::{DifferentHistories, Position};

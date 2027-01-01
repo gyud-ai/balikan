@@ -66,7 +66,7 @@ mod tests {
 
     prop_compose! {
         fn history()(number in 1..=u128::MAX) -> HistoryNumber {
-            HistoryNumber::from_bytes(number.to_be_bytes()).expect("the number isn't 0")
+            HistoryNumber::from_random_bytes(number.to_be_bytes()).expect("the number isn't 0")
         }
     }
 
