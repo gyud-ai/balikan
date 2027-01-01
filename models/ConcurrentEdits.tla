@@ -19,8 +19,7 @@
 (*   and one under "last".                                                 *)
 (* Doesn't cover: clocks, deleting a record while someone else edits it,   *)
 (*   who may edit, or whether everyone catches up in the end. "last" means *)
-(*   the last edit to arrive, not the latest one made. No check switches   *)
-(*   REMEMBER off, so nothing here shows that it is needed.                *)
+(*   the last edit to arrive, not the latest one made.                     *)
 (*                                                                         *)
 (* Abstractions:                                                           *)
 (*  - One record with a few fields. An edit sets one field, and each edit  *)
@@ -40,7 +39,8 @@ CONSTANTS
     POLICY,    \* "last" or "wait"
     NAMES,     \* an edit names the edits its maker had seen; off: it gives a version number
     AGAIN,     \* a computer keeps what it sent, and sends again what a restored server lacks
-    REMEMBER,  \* an edit that is sent again brings the first answer with it
+    REMEMBER,  \* an edit that is sent again brings its first answer with it: if that was "waits",
+               \* it waits again
     REPORT,    \* a clash that the policy settled by itself is reported
     SETTLES,   \* an edit whose maker had seen one that waits settles it, so nobody is asked any more
     CHECKED    \* a decision counts only while the value it was made about is still there
@@ -73,7 +73,7 @@ Blank == [w |-> 0, past |-> {}, n |-> 0]
 
 Init ==
     /\ srv = [fld |-> [f \in Fields |-> Blank], n |-> 0, done |-> {}, res |-> [i \in Ids |-> "none"],
-              clashes |-> {}, hist |-> 1]
+              clashes |-> {}, used |-> {}, hist |-> 1]
     /\ snaps = <<srv>>
     /\ pc = [p \in PCs |-> [hist |-> 1, copy |-> srv.fld, n |-> 0, out |-> <<>>, ack |-> {},
                             kept |-> {}, waiting |-> {}, clashes |-> {}]]
@@ -81,6 +81,7 @@ Init ==
     /\ made = [i \in Ids |-> Nothing] /\ count = 0 /\ backs = 0
     /\ needless = {} /\ blind = {} /\ turned = {} /\ seen = {}
 
+\* `used` holds the edits that a decision put there. Only a promise reads it.
 Put(v, i, saw, n) == [w |-> i, past |-> v.past \cup saw \cup ({v.w} \ {0}), n |-> n]
 \* The answers, once the values are `fld`.
 Settled(res, fld) == [i \in Ids |->
@@ -194,7 +195,7 @@ Decided(d, use) ==
                                            ELSE [v EXCEPT !.past = @ \cup {i}]]
            valid == i \in Waiting /\ d.hist = srv.hist /\ (CHECKED => v.w = d.about) IN
        IF valid
-       THEN /\ Save([srv EXCEPT !.n = @ + 1, !.fld = fld,
+       THEN /\ Save([srv EXCEPT !.n = @ + 1, !.fld = fld, !.used = IF use THEN @ \cup {i} ELSE @,
                                 !.res = Settled([@ EXCEPT ![i] = IF use THEN "applied" ELSE "declined"], fld)])
             /\ blind' = blind \cup (IF v.w # d.about THEN {<<v.w, i>>} ELSE {})
             /\ seen' = seen \cup {IF use THEN "used" ELSE "declined"}
@@ -235,6 +236,12 @@ ClashesReported == Quiet => \A p \in PCs : srv.clashes \subseteq pc[p].clashes
 
 \* Under "wait", no value is replaced by someone, or by a decision, that didn't know of it.
 NeverBlind == blind = {}
+
+\* Once a computer has received the answer that its edit waits, the value of that edit is there only
+\* if someone decided to use it. If that answer was lost, and the server was then restored, the
+\* value can be used without a decision.
+UsedOnlyIfDecided == \A f \in Fields : LET i == srv.fld[f].w IN
+    i # 0 /\ made[i].first = "waits" => i \in srv.used
 
 \* What waits is shown on every computer until it is decided.
 WaitingShown == Quiet => \A p \in PCs : Waiting \subseteq pc[p].waiting
