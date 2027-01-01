@@ -14,6 +14,8 @@ esac
 from_here() { if [[ "$1" == /* ]]; then echo "$1"; else echo "$PWD/$1"; fi; }
 jar="$(from_here "${TLA2TOOLS_JAR:-$HOME/.local/share/tla/tla2tools.jar}")"
 META="$(from_here "${META:-${TMPDIR:-/tmp}}")"
+# Java would add these options to every run. Some make TLC stop early and still report success.
+unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS
 java="${JAVA:-java}"; [[ "$java" != */* ]] || java="$(from_here "$java")"
 cd "$(dirname "$0")" || exit 1
 [[ -f "$jar" ]] || { echo "tla2tools.jar not found: set TLA2TOOLS_JAR" >&2; exit 1; }
