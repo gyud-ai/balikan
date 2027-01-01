@@ -107,7 +107,8 @@ if wanted LatestEditWins; then m=LatestEditWins
   breaks $m "$two;COVERED=FALSE;RESENT=TRUE" NoFalseAlarm
   for r in INORDER:SkipsAreFew ATREAD:NothingSilent SHOWN:NothingSilent EACHTOLD:NothingSilent \
            REPORT:NothingSilent \
-           LATEST:OrderDoesNotMatter TIE:OrderDoesNotMatter AFTER:NoFalseAlarm BOTH:NoFalseAlarm \
+           LATEST:OrderDoesNotMatter TIE:OrderDoesNotMatter LATEST:LatestComesFirst TIE:LatestComesFirst \
+           LATEST:ReasonsAreTrue AFTER:NoFalseAlarm BOTH:NoFalseAlarm \
            SAME:NoFalseAlarm DELETION:DeletionWins FORGOOD:DeletedStaysDeleted; do
     breaks $m "$two;${r%%:*}=FALSE" "${r##*:}"; done
   breaks $m "$two;RESENT=TRUE" NothingSilent "" limit

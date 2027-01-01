@@ -283,6 +283,13 @@ Orders == IF arrived = DOMAIN made /\ \A p \in PCs, w \in Windows : ~pc[p].form[
 \* they came.
 Result(s) == IF s.gone THEN "gone" ELSE IF s.cur = 0 THEN "start" ELSE ToString(made[s.cur].val)
 SameResult(o) == \A a, b \in o : a[1] = b[1] => Result(a[2]) = Result(b[2])
+\* The edit that counts as the latest wins: the one with the highest time, and if several have that
+\* time, the one with the highest ID. This looks only at the edits, not at how the server decides.
+CountsLater(i, j) == \/ made[i].time > made[j].time
+                     \/ made[i].time = made[j].time /\ made[i].id > made[j].id
+LatestWins(o) == \A r \in o : \/ r[2].gone
+                              \/ r[1] = {} /\ r[2].cur = 0
+                              \/ r[2].cur \in r[1] /\ \A i \in r[1] \ {r[2].cur} : CountsLater(r[2].cur, i)
 \* An edit never wins over one whose maker had been shown it. The same value can still win through
 \* another edit.
 KnowingWins(o) == \A r \in o : r[2].gone \/ \A i \in r[1] : r[2].cur \notin made[i].shown
@@ -290,18 +297,26 @@ KnowingWins(o) == \A r \in o : r[2].gone \/ \A i \in r[1] : r[2].cur \notin made
 NeverBack(o) == \A r \in o : ~r[2].back
 \* Once a deletion has arrived, the record is gone. Going back to before that undoes it.
 Gone(o) == \A r \in o : r[2].back \/ ((\E i \in r[1] : made[i].del) => r[2].gone)
-\* Every edit that arrived is there, or was replaced by someone who had seen it, or was reported to
-\* its author. This is about a server that never went back. A deletion needs no report, because it
-\* always wins.
+\* The value of every edit that arrived is there, or was replaced by someone who had seen it, or the
+\* edit was reported to its author. This is about a server that never went back. A deletion needs no
+\* report, because it always wins.
 Reported(o) == \A r \in o : \A i \in r[1] :
     \/ made[i].del
-    \/ i \in r[2].as /\ ~r[2].gone
+    \/ i \in r[2].as /\ ~r[2].gone /\ made[i].val = made[r[2].cur].val
     \/ i \in r[2].seen
     \/ \E x \in r[2].told : x[1] = i
 \* Nobody is told that an edit lost to someone who was shown it, or to the same value. This leaves
 \* out "replaced": after a restore, someone can be told that although the same value is there.
 NoFalse(o) == \A r \in o : \A x \in r[2].told : x[2] \in {"lost", "late"} =>
     x[1] \notin made[x[3]].shown /\ made[x[1]].val # made[x[3]].val
+\* What an author is told is true. The edit isn't there any more, and the reason is right: a deletion
+\* had arrived, someone who had seen the edit had arrived, or the edit that it lost to is a deletion
+\* or counts as later.
+TrueReasons(o) == \A r \in o : \A x \in r[2].told :
+    /\ x[1] \in r[1] /\ (r[2].gone \/ x[1] \notin r[2].as)
+    /\ CASE x[2] = "gone" -> \E i \in r[1] : made[i].del
+         [] x[2] = "replaced" -> \E i \in r[1] : x[1] \in made[i].mark.all
+         [] OTHER -> x[3] \in r[1] /\ (made[x[3]].del \/ CountsLater(x[3], x[1]))
 \* An edit counts as later than everything its maker had seen. This and the next promise are about
 \* every edit that has a time, also if a restore lost it.
 TimesRise == \A i, j \in Timed : i # j /\ Covers(made[i].mark, j) => made[j].time < made[i].time
@@ -322,17 +337,20 @@ FewSkips(o) ==
 
 \* All of them. Working out the orders once saves most of the time.
 Promises == LET o == Orders IN
-    /\ SameResult(o) /\ KnowingWins(o) /\ NeverBack(o) /\ Gone(o) /\ NoFalse(o) /\ Precise(o) /\ FewSkips(o)
+    /\ SameResult(o) /\ LatestWins(o) /\ KnowingWins(o) /\ NeverBack(o) /\ Gone(o)
+    /\ NoFalse(o) /\ TrueReasons(o) /\ Precise(o) /\ FewSkips(o)
     /\ RESENT \/ Reported(o)
     /\ TimesRise /\ TimesStayNear
 
 \* One at a time, to see which one breaks.
 OrderDoesNotMatter == SameResult(Orders)
+LatestComesFirst == LatestWins(Orders)
 KnowingComesFirst == KnowingWins(Orders)
 DeletedStaysDeleted == NeverBack(Orders)
 DeletionWins == Gone(Orders)
 NothingSilent == Reported(Orders)
 NoFalseAlarm == NoFalse(Orders)
+ReasonsAreTrue == TrueReasons(Orders)
 ShortFormIsExact == Precise(Orders)
 SkipsAreFew == FewSkips(Orders)
 \* Breaks only if something is silent although each computer's own edits count as later and later.

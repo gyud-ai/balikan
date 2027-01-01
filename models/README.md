@@ -65,9 +65,11 @@ Several computers edit the same field, online and offline, and the record may be
 **Promises:**
 
 - Once the same edits have arrived with the same times, the value is the same, in whatever order they came.
+- The edit that counts as the latest wins, unless the record is deleted. That's the one with the highest time, or with the highest ID if several have that time.
 - An edit never wins over one whose maker had been shown it. The same value can still win through another edit.
 - A deleted record stays deleted while the server has the deletion. A restore can undo the deletion, and then the record can be there again until the deletion arrives again.
 - Nothing is dropped silently while the server isn't restored. An edit whose value is replaced was either seen by whoever replaced it, directly or through a newer edit, or is reported to its author. An edit that arrives too late, or after a deletion, is reported too. A restore can erase a report, and then it may not be made again.
+- The reason in a report is true, and nobody is told that their edit lost while it's still there. After a restore, someone can be told that their edit was replaced although another edit gave the same value.
 
 For example, Ana and Ben each save "5" without knowing of each other. Carla sees only Ana's edit, and changes the value to "6". Ben is told, because Carla never saw Ben's edit.
 
@@ -99,7 +101,7 @@ Name one model, or none to check all four. A relative path counts from the folde
 | `META` | The folder for temporary files | The system's own |
 | `JAVA` | Which Java to use | `java` |
 
-LatestEditWins took about 30 minutes with four workers. RestoredServer is much larger than the others. It took about an hour, and needs several gigabytes of disk space for its temporary files.
+LatestEditWins took between 30 and 45 minutes with four workers. RestoredServer is much larger than the others. It took about an hour, and needs several gigabytes of disk space for its temporary files.
 
 The script prints one line for each check:
 
