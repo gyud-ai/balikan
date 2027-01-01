@@ -18,7 +18,7 @@ Two computers edit the same record, online and offline. Answers get lost, and th
 - Every edit reaches the server, and everyone who has caught up sees the same values.
 - A clash that the `last` policy settled is reported on every computer that catches up while the server still has the report. A restore can erase a report that not everyone has received. If the edits then arrive in another order, there may be no clash to find, and a computer that missed the report never hears about it.
 - Under `wait`, nobody's value is replaced by someone who hadn't seen it.
-- Once a computer has received the answer that its edit waits, the value of that edit is used only if someone decides so. This holds even if a restore erased the other edit, and the clash with it. If that answer was lost before the restore, the value can be used without a decision.
+- If the first answer that a computer receives about its edit is that it waits, the value of that edit is used only if someone decides so. This holds even if a restore erased the other edit, and the clash with it. There are two limits. If that answer was lost before the restore, the value can be used without a decision. And if the edit was accepted at first, and had to wait only after a restore, another restore can let it be used without a decision.
 - An edit that was replaced doesn't come back by itself.
 
 **Leaves out:** clocks, deletions and who may edit. A restore can undo a decision, and then it's asked for again. After a restore, edits can arrive in another order, so one that was accepted may have to wait. It isn't lost. An edit that waited may also have to wait again, even if nothing clashes with it any more.

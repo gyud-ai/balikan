@@ -39,8 +39,8 @@ CONSTANTS
     POLICY,    \* "last" or "wait"
     NAMES,     \* an edit names the edits its maker had seen; off: it gives a version number
     AGAIN,     \* a computer keeps what it sent, and sends again what a restored server lacks
-    REMEMBER,  \* an edit that is sent again brings its first answer with it: if that was "waits",
-               \* it waits again
+    REMEMBER,  \* an edit that is sent again brings the first answer that its computer received:
+               \* if that was "waits", it waits again. Later answers aren't kept
     REPORT,    \* a clash that the policy settled by itself is reported
     SETTLES,   \* an edit whose maker had seen one that waits settles it, so nobody is asked any more
     CHECKED    \* a decision counts only while the value it was made about is still there
@@ -237,9 +237,10 @@ ClashesReported == Quiet => \A p \in PCs : srv.clashes \subseteq pc[p].clashes
 \* Under "wait", no value is replaced by someone, or by a decision, that didn't know of it.
 NeverBlind == blind = {}
 
-\* Once a computer has received the answer that its edit waits, the value of that edit is there only
-\* if someone decided to use it. If that answer was lost, and the server was then restored, the
-\* value can be used without a decision.
+\* If the first answer that a computer receives about its edit is that it waits, the value of that edit
+\* is there only if someone decided to use it. After a restore, the value can be used without a
+\* decision if that answer was lost. The same can happen if the edit was accepted at first, and had to
+\* wait only after an earlier restore.
 UsedOnlyIfDecided == \A f \in Fields : LET i == srv.fld[f].w IN
     i # 0 /\ made[i].first = "waits" => i \in srv.used
 
