@@ -228,21 +228,27 @@ Arrive(r) ==
     /\ net' = Clean(net, s, backs, pc')
     /\ UNCHANGED <<made, skew, asks, resets, backs>>
 
+\* The last request of device p once its answer `a` is in, the edits that an answered request can be
+\* the witness of, and which answer is used: the kept one, or the newest.
+Answered(p, a) == [pc[p].ask EXCEPT !.time = a.time, !.back = pc[p].clk, !.after = pc[p].resets]
+Covers(p, x) == {i \in Mine(p) : (ONCE => ~Has(made[i])) /\ (NAMED => i <= x.upto)}
+Best(p, q) == IF FASTEST /\ pc[p].tries > 0 /\ pc[p].kept.took <= q.took THEN pc[p].kept ELSE q
+AskAgain(p, q) == Covers(p, q) # {} /\ q.took > LIMIT /\ pc[p].tries + 1 < TRIES
+
 \* An answer arrives. It can be the witness of the edits that its request named and that have none.
 \* If it was slow, the device keeps the fastest so far and asks again, but only TRIES times. An edit
 \* that was made between two tries isn't covered by the earlier one, so it gets the newest answer.
 Receive(p) == \E a \in pc[p].ans :
     LET d == pc[p]
-        q == [d.ask EXCEPT !.time = a.time, !.back = d.clk, !.after = d.resets]
-        open == {i \in Mine(p) : ONCE => ~Has(made[i])}
-        Covers(x) == {i \in open : NAMED => i <= x.upto}
-        named == Covers(q)
-        best == IF FASTEST /\ d.tries > 0 /\ d.kept.took <= q.took THEN d.kept ELSE q
-        wait == named # {} /\ q.took > LIMIT /\ d.tries + 1 < TRIES
+        q == Answered(p, a)
+        named == Covers(p, q)
+        best == Best(p, q)
+        covered == Covers(p, best)
+        wait == AskAgain(p, q)
         told == [i \in DOMAIN made |-> IF i \notin named THEN made[i] ELSE
                     [made[i] EXCEPT !.tried = @ + 1, !.least = IF @ = 0 THEN q.took ELSE Min(@, q.took)]]
-        placed == Place(Place(told, best, Covers(best), best.time, d.delay),
-                        q, named \ Covers(best), q.time, best.time - best.at)
+        placed == Place(Place(told, best, covered, best.time, d.delay),
+                        q, named \ covered, q.time, best.time - best.at)
     IN /\ made' = IF wait THEN told ELSE placed
        /\ pc' = [pc EXCEPT ![p].last = a.time, ![p].know = @ \cup a.has,
                            ![p].ask = NoAsk, ![p].ans = {},
@@ -250,7 +256,7 @@ Receive(p) == \E a \in pc[p].ans :
                            ![p].kept = IF wait /\ FASTEST THEN [best EXCEPT !.n = 0] ELSE NoAsk,
                            ![p].asked = d.ask.sent, ![p].got = d.clk, ![p].was = d.ask.resets,
                            ![p].delay = IF wait \/ named = {} THEN @
-                                        ELSE IF named \subseteq Covers(best) THEN best.time - best.at
+                                        ELSE IF named \subseteq covered THEN best.time - best.at
                                         ELSE q.time - q.at]
        /\ net' = Clean(net, srv, backs, pc')
        /\ UNCHANGED <<now, srv, skew, counts, notes>>
@@ -362,11 +368,21 @@ WitnessNoLostSeen == ~\E i \in again \cap On(srv), j \in Timed :
     made[i].by # made[j].by /\ i \in made[j].seen
 \* An edit has to wait although an answer came.
 WitnessNoWait == ~\E p \in PCs : pc[p].tries > 0
+\* The next two look at a device whose answer is in and is its last try, so it can place edits now.
+LastTry(p, a) == pc[p].tries > 0 /\ ~AskAgain(p, Answered(p, a))
 \* Two witnesses at once: the kept answer, and the newest for an edit made between the tries.
-WitnessNoTwoAtOnce == ~\E i, j \in Timed : LET a == made[i] b == made[j] IN
-    a.by = b.by /\ i < j /\ a.tried = 2 /\ b.tried = 1 /\ a.wit < b.wit
-\* Waiting made it worse: the clock was reset between the tries, and the later answer was used.
-WitnessNoWaitHurt == ~\E i \in Timed : made[i].tried > 1 /\ ~made[i].good /\ ~Plain(made[i])
+WitnessNoTwoAtOnce == ~\E p \in PCs : \E a \in pc[p].ans : LET q == Answered(p, a) IN
+    /\ LastTry(p, a) /\ Covers(p, Best(p, q)) # {}
+    /\ Covers(p, q) \ Covers(p, Best(p, q)) # {}
+\* Waiting made it worse: the clock was reset between the tries, the later answer is used, and the
+\* kept one would have given an edit a time closer to the true one.
+WitnessNoWaitHurt == ~\E p \in PCs : \E a \in pc[p].ans : LET
+        q == Answered(p, a)
+        k == pc[p].kept
+        Off(x, i) == LET t == Place(made, x, Covers(p, x), x.time, 0)[i].time - made[i].at
+                     IN Max(t, -t)
+    IN /\ LastTry(p, a) /\ Best(p, q) = q /\ k.resets # q.resets
+       /\ \E i \in Covers(p, k) \cap Covers(p, q) : Off(q, i) > Off(k, i)
 \* The server's clock was behind a time that it had already given.
 WitnessNoBehind == top <= now + skew
 =============================================================================
