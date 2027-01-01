@@ -31,6 +31,10 @@
 (*    server went back and edits are sent again. MaxBack lets it go back     *)
 (*    during a run. Then nothing is promised about reports: one that was     *)
 (*    lost with the server may not be made again.                            *)
+(*  - An edit that arrives again after that keeps the time and ID that it    *)
+(*    had. How its computer or the server still knows them is left out.      *)
+(*  - A report is what the server notes down for an author. How it reaches   *)
+(*    them is left out.                                                      *)
 (*                                                                           *)
 (* Each constant under "The rules" switches a rule off. With any one off,    *)
 (* a promise should break, or numbers should be skipped where none belong.   *)
@@ -45,7 +49,7 @@ CONSTANTS
     CLOCKS,    \* work the times out from clocks. Off: an edit may get any time that the rules allow
     FAR,       \* with CLOCKS: how far ahead a wrong clock is
     AHEAD,     \* with CLOCKS: a time up to this far ahead of the server's is taken as it is
-    LATEREADS, \* what a computer receives may be older than what it has
+    LATEREADS, \* what a computer receives may be older than what it has, or from before a restore
     MaxBack,   \* how often the server is put back to an earlier state. Needs RESENT
     \* The rules
     INORDER,   \* the server takes the edits of one computer in the order they were made
@@ -63,7 +67,7 @@ CONSTANTS
     TIE,       \* if they count as equally late, the higher ID wins; off: the current one stays
     SAME,      \* two edits made apart that give the same value aren't a clash
     DELETION,  \* a deletion made apart from an edit wins, whatever the times
-    FORGOOD,   \* nothing brings a deleted record back
+    FORGOOD,   \* while the server has a deletion, no edit brings the record back
     REPORT     \* an edit that isn't taken is kept, and its author is told
 
 VARIABLES
@@ -72,8 +76,11 @@ VARIABLES
     arrived,   \* the edits that the server has decided
     pc,        \* each computer
     now, ahead,\* the server's time, and how far ahead each clock is. They change only with CLOCKS
-    past, backs \* earlier states of the server, if they matter, and how often it went back
-rest == <<now, ahead, past, backs>>
+    past,      \* with MaxBack: the earlier states that the server can go back to
+    late,      \* with LATEREADS: every earlier state, also one that a restore undid. An answer that
+               \* shows it may still be on its way
+    backs      \* how often the server went back
+rest == <<now, ahead, past, late, backs>>
 vars == <<made, srv, arrived, pc, rest>>
 
 Max(a, b) == IF a > b THEN a ELSE b
@@ -98,7 +105,9 @@ With(m, i) ==
 Covers(m, i) == i = 0 \/ IF SKIPS THEN Sees(m, made[i].by, made[i].num) ELSE made[i].num <= m.top[made[i].by]
 
 \* `cur` is the edit whose value is there, and `as` is every edit that gave that same value.
-\* `told` is what authors are told: <<edit, what happened, because of which edit>>.
+\* `told` is what authors are told: <<edit, what happened, because of which edit>>. "lost" means that
+\* its value was replaced, "late" that it arrived and didn't win, "gone" that the record was already
+\* deleted, and "replaced" that someone who had seen it had already replaced it.
 \* `seen` holds edits replaced by someone who was shown them, or who was shown an edit made by
 \* someone who was shown them, and so on.
 \* `back` says whether a deleted record ever came back.
@@ -110,7 +119,7 @@ NoForm == [open |-> FALSE, mark |-> NoMark, shown |-> {}, had |-> {}]
 Init ==
     /\ made = <<>> /\ srv = Blank /\ arrived = {}
     /\ pc = [p \in PCs |-> [copy |-> Copy(Blank, {}), form |-> [w \in Windows |-> NoForm]]]
-    /\ now = 1 /\ ahead = [p \in PCs |-> 0] /\ past = {} /\ backs = 0
+    /\ now = 1 /\ ahead = [p \in PCs |-> 0] /\ past = {} /\ late = {} /\ backs = 0
 
 -----------------------------------------------------------------------------
 (* Deciding one edit of the list m, on the state s. It's all that the server does. *)
@@ -147,7 +156,7 @@ Decide(m, s, i) ==
          [] ~e.del /\ SAME /\ s.cur # 0 /\ m[s.cur].val = e.val ->
                 [Stay(s.told) EXCEPT !.as = @ \cup {i}, !.cur = IF wins THEN i ELSE @]
          [] ~e.del /\ wins -> Take(Tell(IF AFTER THEN unseen ELSE s.as, "lost", i))
-         [] OTHER -> Stay(Tell({i}, "lost", s.cur))
+         [] OTHER -> Stay(Tell({i}, "late", s.cur))
 
 InOrder(i, done) == INORDER => \A j \in MadeBy(made[i].by) : made[j].num < made[i].num => j \in done
 \* What a computer received had arrived before everything else. An edit that was made from it
@@ -187,21 +196,25 @@ Arrive(i) ==
          /\ made' = [made EXCEPT ![i].time = t, ![i].id = id]
          /\ srv' = Decide(made', srv, i)
     /\ arrived' = arrived \cup {i}
-    /\ past' = IF LATEREADS \/ MaxBack > 0 THEN past \cup {<<srv, arrived>>} ELSE past
+    /\ past' = IF backs < MaxBack THEN past \cup {<<srv, arrived>>} ELSE past
+    /\ late' = IF LATEREADS THEN late \cup {<<srv, arrived>>} ELSE late
     /\ UNCHANGED <<pc, now, ahead, backs>>
 
 \* The server is put back to an earlier state. The edits that it lost arrive again, in order. Each
-\* keeps its time and ID.
+\* keeps its time and ID. What it lost is no longer a state that it can go back to, but an answer
+\* that shows it can still arrive.
 GoBack ==
     /\ backs < MaxBack /\ backs' = backs + 1
-    /\ \E x \in past : srv' = x[1] /\ arrived' = x[2]
-    /\ UNCHANGED <<made, pc, now, ahead, past>>
+    /\ \E x \in past : /\ srv' = x[1] /\ arrived' = x[2]
+                       /\ past' = {y \in past : y[2] \subseteq x[2] /\ y # x}
+    /\ late' = IF LATEREADS THEN late \cup {<<srv, arrived>>} ELSE late
+    /\ UNCHANGED <<made, pc, now, ahead>>
 
 -----------------------------------------------------------------------------
 (* A computer *)
 
 Pull(p) ==
-    /\ \E x \in {<<srv, arrived>>} \cup (IF LATEREADS THEN past ELSE {}) :
+    /\ \E x \in {<<srv, arrived>>} \cup late :
          /\ pc[p].copy # Copy(x[1], x[2])
          /\ pc' = [pc EXCEPT ![p].copy = Copy(x[1], x[2])]
     /\ UNCHANGED <<made, srv, arrived, rest>>
@@ -242,9 +255,9 @@ Save(p, w) ==
     /\ UNCHANGED <<srv, arrived, rest>>
 
 \* Time passes. A clock is set far ahead, or put right.
-Tick == CLOCKS /\ now < MaxTime /\ now' = now + 1 /\ UNCHANGED <<made, srv, arrived, pc, ahead, past, backs>>
+Tick == CLOCKS /\ now < MaxTime /\ now' = now + 1 /\ UNCHANGED <<made, srv, arrived, pc, ahead, past, late, backs>>
 SetClock(p) == /\ CLOCKS /\ ahead' = [ahead EXCEPT ![p] = FAR - @]
-               /\ UNCHANGED <<made, srv, arrived, pc, now, past, backs>>
+               /\ UNCHANGED <<made, srv, arrived, pc, now, past, late, backs>>
 
 Next == \/ \E i \in DOMAIN made : Arrive(i)
         \/ \E p \in PCs : Pull(p) \/ SetClock(p) \/ \E w \in Windows : Open(p, w) \/ Save(p, w)
@@ -266,29 +279,34 @@ Orders == IF arrived = DOMAIN made /\ \A p \in PCs, w \in Windows : ~pc[p].form[
 -----------------------------------------------------------------------------
 (* Promises. `o` holds the orders. In each one, r[1] is what arrived and r[2] is the slot. *)
 
-\* Once the same edits have arrived, the value is the same, in whatever order they came.
+\* Once the same edits have arrived with the same times, the value is the same, in whatever order
+\* they came.
 Result(s) == IF s.gone THEN "gone" ELSE IF s.cur = 0 THEN "start" ELSE ToString(made[s.cur].val)
 SameResult(o) == \A a, b \in o : a[1] = b[1] => Result(a[2]) = Result(b[2])
-\* A value is never kept over an edit whose maker had been shown it.
+\* An edit never wins over one whose maker had been shown it. The same value can still win through
+\* another edit.
 KnowingWins(o) == \A r \in o : r[2].gone \/ \A i \in r[1] : r[2].cur \notin made[i].shown
-\* Nothing brings a deleted record back.
+\* While the server has a deletion, nothing brings the record back.
 NeverBack(o) == \A r \in o : ~r[2].back
-\* Once a deletion has arrived, the record is gone.
+\* Once a deletion has arrived, the record is gone. Going back to before that undoes it.
 Gone(o) == \A r \in o : r[2].back \/ ((\E i \in r[1] : made[i].del) => r[2].gone)
 \* Every edit that arrived is there, or was replaced by someone who had seen it, or was reported to
-\* its author. This is about a server that never went back.
+\* its author. This is about a server that never went back. A deletion needs no report, because it
+\* always wins.
 Reported(o) == \A r \in o : \A i \in r[1] :
     \/ made[i].del
     \/ i \in r[2].as /\ ~r[2].gone
     \/ i \in r[2].seen
     \/ \E x \in r[2].told : x[1] = i
-\* Nobody is told that an edit lost to someone who was shown it, or to the same value.
-NoFalse(o) == \A r \in o : \A x \in r[2].told : x[2] = "lost" =>
+\* Nobody is told that an edit lost to someone who was shown it, or to the same value. This leaves
+\* out "replaced": after a restore, someone can be told that although the same value is there.
+NoFalse(o) == \A r \in o : \A x \in r[2].told : x[2] \in {"lost", "late"} =>
     x[1] \notin made[x[3]].shown /\ made[x[1]].val # made[x[3]].val
-\* An edit counts as later than everything its maker had seen.
-TimesRise == \A i, j \in arrived : i # j /\ Covers(made[i].mark, j) => made[j].time < made[i].time
+\* An edit counts as later than everything its maker had seen. This and the next promise are about
+\* every edit that has a time, also if a restore lost it.
+TimesRise == \A i, j \in Timed : i # j /\ Covers(made[i].mark, j) => made[j].time < made[i].time
 \* With clocks, a time is never further ahead of the server than allowed, plus one tick for each edit.
-TimesStayNear == CLOCKS => \A i \in arrived : made[i].time <= now + AHEAD + Cardinality(arrived)
+TimesStayNear == CLOCKS => \A i \in Timed : made[i].time <= now + AHEAD + Cardinality(Timed)
 
 \* The short form of a mark always means exactly the edits that were really seen.
 Marks(o) == {made[i].mark : i \in DOMAIN made} \cup {r[2].mark : r \in o}
@@ -323,23 +341,28 @@ SilentOnlyIfTimesFall == NothingSilent \/ \E i, j \in arrived :
 
 (* Witnesses: each must be violated, or the model never gets there. *)
 WitnessNoSkip == \A i \in DOMAIN made : made[i].mark.skip = {}
+\* Every edit that a restore lost has arrived again.
 WitnessNoSecondTime == backs = 0 \/ Timed # arrived \/ Count < MaxEdits
 Apart(i, j) == {i, j} \subseteq arrived /\ i # j /\ i \notin made[j].mark.all /\ j \notin made[i].mark.all
 Clash(i, j) == Apart(i, j) /\ ~made[i].del /\ ~made[j].del /\ made[i].val # made[j].val
 WitnessNoTie == ~\E i, j \in arrived : Clash(i, j) /\ made[i].time = made[j].time
 WitnessNoThreeApart == ~\E i, j, k \in arrived :
     Clash(i, j) /\ Clash(j, k) /\ Clash(i, k) /\ Cardinality({made[x].by : x \in {i, j, k}}) = 3
-WitnessNoSameValue == Cardinality(srv.as) < 2
+\* Two edits made apart gave the value that is there.
+WitnessNoSameValue == ~\E i, j \in srv.as : Apart(i, j)
 WitnessNoEditOfDeleted == \A x \in srv.told : x[2] # "gone"
 \* A deletion wins over an edit that counts as later.
 WitnessNoEarlyDeletion == \A x \in srv.told :
     x[2] = "lost" /\ made[x[3]].del => made[x[1]].time <= made[x[3]].time
-\* An edit arrives after a later one, and loses.
-WitnessNoLateArrival == \A x \in srv.told : x[2] = "lost" =>
-    made[x[3]].del \/ x[1] < x[3] \/ made[x[1]].time >= made[x[3]].time
-\* A form is saved after its computer received something newer from someone else.
-WitnessNoOldForm == ~\E p \in PCs : \E i \in Waiting(p) : \E j \in pc[p].copy.mark.all :
-    made[j].by # p /\ j \notin made[i].mark.all
+\* An edit arrives when one that counts as later is there, and loses.
+WitnessNoLateArrival == \A x \in srv.told : x[2] = "late" => made[x[1]].time >= made[x[3]].time
+\* A form is open and can still be saved, and since it opened, its computer has received an edit by
+\* someone else that isn't a deletion. The form showed no edit of its own computer, so none hid the
+\* other one back then.
+WitnessNoOldForm == ~\E p \in PCs, w \in Windows :
+    LET form == pc[p].form[w] IN
+    /\ form.open /\ Count < MaxEdits /\ \A i \in form.shown : made[i].by # p
+    /\ \E j \in pc[p].copy.had \ form.had : made[j].by # p /\ ~made[j].del /\ j \notin form.mark.all
 WitnessNoTwoWindows == ~\E i, j \in arrived : Clash(i, j) /\ made[i].by = made[j].by
 \* A time had to go further ahead of the server than allowed.
 WitnessNoPastLimit == ~(CLOCKS /\ \E i \in arrived : made[i].time > now + AHEAD)

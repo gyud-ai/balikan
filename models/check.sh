@@ -92,10 +92,13 @@ if wanted LatestEditWins; then m=LatestEditWins
   holds $m "$two;Windows={1, 2}"
   holds $m "$two;MaxEdits=2;CLOCKS=TRUE"
   holds $m "$windows;CLOCKS=TRUE"
+  holds $m "$two;LATEREADS=TRUE"
   holds $m "$two;MaxValues=2;RESENT=TRUE;MaxBack=1;LATEREADS=TRUE"
+  holds $m "$two;MaxEdits=2;CLOCKS=TRUE;RESENT=TRUE;MaxBack=1"
   holds $m "$large" 30000
   holds $m "$large;CLOCKS=TRUE" 10000
   holds $m "$large;RESENT=TRUE;MaxBack=1;LATEREADS=TRUE" 10000
+  holds $m "$large;CLOCKS=TRUE;RESENT=TRUE;MaxBack=1" 10000
   breaks $m "$windows;SKIPS=FALSE" NothingSilent
   breaks $m "$windows;SKIPS=FALSE;CLOCKS=TRUE" NothingSilent
   breaks $m "$two;Windows={1, 2};MaxEdits=4;SKIPS=FALSE" SilentOnlyIfTimesFall 500000

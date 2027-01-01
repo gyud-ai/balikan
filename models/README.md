@@ -64,16 +64,16 @@ Several computers edit the same field, online and offline, and the record may be
 
 **Promises:**
 
-- Once the same edits have arrived, the value is the same, in whatever order they came.
-- A value is never kept over an edit whose maker had been shown it.
-- Once a deletion has arrived, the record stays deleted. This doesn't cover a restore to before the deletion.
+- Once the same edits have arrived with the same times, the value is the same, in whatever order they came.
+- An edit never wins over one whose maker had been shown it. The same value can still win through another edit.
+- A deleted record stays deleted while the server has the deletion. A restore can undo the deletion, and then the record can be there again until the deletion arrives again.
 - Nothing is dropped silently while the server isn't restored. An edit whose value is replaced was either seen by whoever replaced it, directly or through a newer edit, or is reported to its author. An edit that arrives too late, or after a deletion, is reported too. A restore can erase a report, and then it may not be made again.
 
 For example, Ana and Ben each save "5" without knowing of each other. Carla sees only Ana's edit, and changes the value to "6". Ben is told, because Carla never saw Ben's edit.
 
 **Why the skipped numbers are needed:** with only the highest number, "I saw edit 2" also says "I saw edit 1". If edit 2 was made in a second window that never showed edit 1, that's false, and edit 1 can be replaced without a report. The model finds this when `SKIPS` is off. With one window for each computer, it never skipped a number.
 
-**Leaves out:** how clocks are corrected, other rules for conflicts, decisions that come later, values that are added up, and changes to several records.
+**Leaves out:** how clocks are corrected, other rules for conflicts, decisions that come later, values that are added up, changes to several records, and how a report reaches its author. After a restore, an edit that arrives again keeps the time and ID it had. The model assumes this, and doesn't show how they are still known. An edit gets its time when it first arrives, so the same edits could get other times if they arrived at other moments. The first promise doesn't compare those cases.
 
 ## What they don't show
 
