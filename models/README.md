@@ -2,7 +2,7 @@
 
 These are Balikan's first models, written in [TLA+](https://lamport.azurewebsites.net/tla/tla.html). A model describes the rules of syncing, not the code. A tool called TLC then tries out what can happen, such as a lost answer or a restored server, and looks for a case where a promise breaks.
 
-The first three were adapted from earlier private work by gyud.ai, and helped to find out which rules a sync engine needs. **They came before Balikan's own rules, which will differ in places.** LatestEditWins is the first model of a rule made for Balikan. None of the models says anything about Balikan's code.
+The first three were adapted from earlier private work by gyud.ai, and helped to find out which rules a sync engine needs. **They came before Balikan's own rules, which will differ in places.** LatestEditWins and WitnessedTime are models of rules made for Balikan. None of the models says anything about Balikan's code.
 
 ## What each model covers
 
@@ -75,12 +75,50 @@ For example, Ana and Ben each save "5" without knowing of each other. Carla sees
 
 **Why the skipped numbers are needed:** with only the highest number, "I saw edit 2" also says "I saw edit 1". If edit 2 was made in a second window that never showed edit 1, that's false, and edit 1 can be replaced without a report. The model finds this when `SKIPS` is off. With one window for each computer, it never skipped a number.
 
-**Leaves out:** how clocks are corrected, other rules for conflicts, decisions that come later, values that are added up, changes to several records, and how a report reaches its author. After a restore, an edit that arrives again keeps the time and ID it had. The model assumes this, and doesn't show how they are still known. An edit gets its time when it first arrives, so the same edits could get other times if they arrived at other moments. The first promise doesn't compare those cases.
+**Leaves out:** how an edit gets its time from a clock that may be wrong (WitnessedTime covers that), other rules for conflicts, decisions that come later, values that are added up, changes to several records, and how a report reaches its author. After a restore, an edit that arrives again keeps the time and ID it had. The model assumes this, and doesn't show how they are still known. An edit gets its time when it first arrives, so the same edits could get other times if they arrived at other moments. The first promise doesn't compare those cases.
+
+### WitnessedTime
+
+Devices with wrong clocks edit offline. The model covers how an edit gets its time, from the server's clock and the device's own.
+
+**The rules:**
+
+- Each answer from the server carries a server time. It's higher than the newest one that the device had, and than the witnesses of all edits that the server has.
+- An edit notes the newest server time that its device had. It was made after that, so this is its floor.
+- A request names all edits that the device has made so far. The server time in the answer shows that they existed by then, so it can be their witness. Edits made after the request was sent aren't covered.
+- The device's clock only places an edit between its floor and its witness: as long before the witness as the clock ran between the edit and the request.
+- If one answer covers several edits, the newest is placed first, and none is placed later than the one after it. No edit is placed before an earlier edit of its device that already has a time.
+- An edit is sent only once it has a witness, and keeps its time and witness for good.
+- If an answer was slow, the device asks once more. Then it uses the faster of the two answers, even if both were slow. An edit that was made between the two requests gets the second answer, because the first request didn't name it.
+
+**Promises:**
+
+- An edit was really made between its floor and its witness, and its time lies between them.
+- If one edit's witness is below another one's floor, the second counts as later, and really was.
+- An edit counts as later than all those that its maker had seen.
+- An edit counts with the same time for good, also after a restore.
+- If the clock wasn't reset between the edit and the request that gave its witness, the time is good, even if the clock was wrong before, or is wrong by a fixed amount. It's too early by no more than the drift since the edit. It's too late by no more than the drift and the time that the request took to arrive, or the time that the device's request for its witness before that took, if that's longer.
+- Once two answers covered an edit, it doesn't wait for another one.
+- The model also has a check for suspicious clocks, `Suspicious`. It compares how far the device's clock and the server's times moved. A clock that nobody reset never looks suspicious.
+
+What these say about the true time holds only while the server's clock is right. The rest also holds when it's wrong, or is changed when the server is restored.
+
+For example, Ana edits at 10:00 by her clock, which is an hour ahead. At 10:30 by her clock she's online again, and the answer says 9:30. Her edit was 30 minutes earlier, so it counts as made at 9:00, which is right.
+
+**Limits:**
+
+- **Nothing says how far off a time is.** All that's known is that the edit was made between its floor and its witness.
+- **A reset between an edit and its request can move the edit** anywhere between the two server times, so it can win or lose against others wrongly. `Suspicious` notices some resets, but not small ones, or one that's undone before the request.
+- **Before a device's first answer there's no floor.** A reset can then make an edit count as far too early.
+- **A slow connection makes times later,** by up to the time that a request took to arrive.
+- **Asking once more can also hurt.** If the clock is reset between the two requests, the second answer can give a worse time than the first would have.
+
+**Leaves out:** which edit wins (LatestEditWins covers that), devices or servers that lie, a device that is itself restored from a backup, how a request proves which edits it names, and whether every edit arrives in the end. If the server gives times faster than its clock moves, they run ahead of the true time. The promises about the true time don't cover that.
 
 ## What they don't show
 
 - **`last` isn't Balikan's default.** In ConcurrentEdits it means the last edit to *arrive*. Balikan's [README](../README.md) promises that the *latest* edit wins, and only LatestEditWins covers that.
-- **No model covers** how clocks are corrected, or commands that give a different result when they run again.
+- **No model covers** commands that give a different result when they run again.
 - **They don't show that everyone catches up in the end.** Some promises only say what is true once everyone has.
 - **A result covers only the sizes that were checked.** It says nothing certain about larger sizes, or about any program.
 
@@ -92,7 +130,7 @@ You need Java 11 or later, and `tla2tools.jar` from the [TLA+ releases](https://
 TLA2TOOLS_JAR=path/to/tla2tools.jar models/check.sh ConcurrentEdits
 ```
 
-Name one model, or none to check all four. A relative path counts from the folder you're in. These settings are optional:
+Name one model, or none to check all five. A relative path counts from the folder you're in. These settings are optional:
 
 | Setting | What it does | If you leave it out |
 |---|---|---|
@@ -101,7 +139,7 @@ Name one model, or none to check all four. A relative path counts from the folde
 | `META` | The folder for temporary files | The system's own |
 | `JAVA` | Which Java to use | `java` |
 
-LatestEditWins took between 30 and 45 minutes with four workers. RestoredServer is much larger than the others. It took about an hour, and needs several gigabytes of disk space for its temporary files.
+LatestEditWins took between 30 and 45 minutes with four workers. WitnessedTime took about 1 hour and 45 minutes with one worker, on a computer that was busy with other work. RestoredServer is much larger than the others. It took about an hour, and needs several gigabytes of disk space for its temporary files.
 
 The script prints one line for each check:
 
@@ -115,7 +153,7 @@ The script prints one line for each check:
 
 ## What was checked
 
-These results come from running `check.sh` on the files in this folder on 31 December 2026 for RestoredServer, and on 1 January 2027 for the others, with TLC 2.19 from TLA+ tools 1.7.4. "Every order of events" means all of them within that size. Random runs only sample a larger size, and each has up to 60 steps.
+These results come from running `check.sh` on the files in this folder on 31 December 2026 for RestoredServer, 2 January 2027 for WitnessedTime, and 1 January 2027 for the others, with TLC 2.19 from TLA+ tools 1.7.4. "Every order of events" means all of them within that size. Random runs only sample a larger size, and each has up to 60 steps.
 
 | Model | Every order of events | Random runs |
 |---|---|---|
@@ -128,8 +166,13 @@ These results come from running `check.sh` on the files in this folder on 31 Dec
 | LatestEditWins, with old answers | 2 computers, 3 edits, up to 3 different values: holds, 351,256 states | Only with a restore, as below |
 | LatestEditWins, with 1 restore and old answers | 2 computers, 3 edits, 2 different values: holds, 8,070,492 states | The same size as above: holds, 40,000 runs |
 | LatestEditWins, with 1 restore and simple clocks | 2 computers, 2 edits: holds, 2,140,920 states | The same size as above: holds, 40,000 runs |
+| WitnessedTime, 1 device | 2 edits, with drift: holds, 2,076,489 states. With drift and 1 reset: 7,809,958. With drift and 1 restore: 3,138,213 | Only with more devices, as below |
+| WitnessedTime, 1 device with an exact clock | 2 edits. Clock wrong from the start: holds, 205,404 states. 1 restore, server's clock wrong or changed: 3,569,926. Up to three tries: 690,730. 3 edits, 1 reset: 2,423,658 | Only with more devices, as below |
+| WitnessedTime, 2 devices | 2 edits, with drift: holds, 35,767,704 states. With exact clocks: 944,202. Then with 1 restore: 4,884,014. With 1 reset: 11,759,914. With 1 restore and the server's clock wrong or changed: 10,257,218, and 336,519 if it also gives times faster than its clock moves | 3 devices, 5 edits, 2 resets, 2 restores: holds, 40,000 runs each with a right server clock, with a wrong or changed one, and with up to three tries. 2 devices, 5 edits, 3 restores, never asking again: holds, 40,000 runs |
 
 ConcurrentEdits and GroupedChanges always have two computers. RestoredServer with two computers that make two changes has too many states to try them all, so only random runs cover that.
+
+With 2 devices, the search of every order left out two of WitnessedTime's promises: that a clock that wasn't reset gives a good time, and that it never looks suspicious. Both are about one device and its own clock. The random runs checked them with 3 devices too.
 
 A promise broke when each of these rules was turned off, so the rules are needed:
 
@@ -137,6 +180,7 @@ A promise broke when each of these rules was turned off, so the rules are needed
 - **GroupedChanges:** `ONE`, `ALLWAIT`, `FOLLOW`, `MISSING` and `STAYS`.
 - **RestoredServer:** `KEEP`, `KEEPLONG`, `NEWHISTORY`, `UNIQUE`, `ASIDE`, `INSTEP`, `TOMBSTONES` and `OLDEST`.
 - **LatestEditWins:** `SKIPS`, `ATREAD`, `SHOWN`, `AFTER`, `EACHTOLD`, `LATER`, `COVERED`, `BOTH`, `LATEST`, `TIE`, `SAME`, `DELETION`, `FORGOOD` and `REPORT`. `COVERED` matters only when edits are sent again after a restore.
+- **WitnessedTime:** `NAMED`, `ONCE`, `CHAIN`, `BACK`, `FLOOR`, `FASTEST`, `SHOWN` and `HELD`. In the model, `SHOWN` and `HELD` matter only when the server's clock is wrong or changed.
 
 `INORDER` in LatestEditWins is different. With it off, no promise about edits broke with two computers and three edits, but the server had to note skipped numbers too.
 
