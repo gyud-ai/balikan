@@ -2,7 +2,7 @@
 
 These are Balikan's first models, written in [TLA+](https://lamport.azurewebsites.net/tla/tla.html). A model describes the rules of syncing, not the code. A tool called TLC then tries out what can happen, such as a lost answer or a restored server, and looks for a case where a promise breaks.
 
-The first three were adapted from earlier private work by gyud.ai, and helped to find out which rules a sync engine needs. **They came before Balikan's own rules, which will differ in places.** LatestEditWins is the first model of a rule made for Balikan. None of the models says anything about Balikan's code.
+The first three were adapted from earlier private work by gyud.ai, and helped to find out which rules a sync engine needs. **They came before Balikan's own rules, which will differ in places.** LatestEditWins and ClockCorrection are models of rules made for Balikan. None of the models says anything about Balikan's code.
 
 ## What each model covers
 
@@ -75,12 +75,48 @@ For example, Ana and Ben each save "5" without knowing of each other. Carla sees
 
 **Why the skipped numbers are needed:** with only the highest number, "I saw edit 2" also says "I saw edit 1". If edit 2 was made in a second window that never showed edit 1, that's false, and edit 1 can be replaced without a report. The model finds this when `SKIPS` is off. With one window for each computer, it never skipped a number.
 
-**Leaves out:** how clocks are corrected, other rules for conflicts, decisions that come later, values that are added up, changes to several records, and how a report reaches its author. After a restore, an edit that arrives again keeps the time and ID it had. The model assumes this, and doesn't show how they are still known. An edit gets its time when it first arrives, so the same edits could get other times if they arrived at other moments. The first promise doesn't compare those cases.
+**Leaves out:** how clocks are corrected (ClockCorrection covers that), other rules for conflicts, decisions that come later, values that are added up, changes to several records, and how a report reaches its author. After a restore, an edit that arrives again keeps the time and ID it had. The model assumes this, and doesn't show how they are still known. An edit gets its time when it first arrives, so the same edits could get other times if they arrived at other moments. The first promise doesn't compare those cases.
+
+### ClockCorrection
+
+Devices whose clocks are wrong edit offline. Each edit says when it was made, and how far off that may be. The server's clock is taken to be right.
+
+**The rules:**
+
+- At each contact, a device works out its offset: the server's time, minus the middle of its own clock readings when it sent the request and got the answer. That can be off by half the round trip, plus an allowance for drift since the request was sent.
+- The error is unknown if the device never had contact, if it noticed a reset, or if its clock reads earlier than at the last contact.
+- A contact during which the clock was reset doesn't count as a measurement. While a device keeps running, a slow contact doesn't replace a better measurement.
+- An edit counts as later than everything its maker had seen. If it has to move later for that, it takes the larger of the two errors, plus one unit.
+- A device works out the final time and error of an edit just before it first sends it, and never changes them after that. It must have measured its offset since it last started, and know its clock to within a limit, `AHEAD`.
+- Each time a device measures its offset, it checks whether the offsets of the edits that it hasn't sent yet still agree with it. If one doesn't, the error of that edit becomes unknown.
+- No edit gets a time later than the device's best idea of now. An edit with an unknown error comes before the next edit of that device whose error is known.
+- The server uses the time as it is. If it's more than `AHEAD` ahead of the server's clock, the edit counts with the server's time, and its error is unknown.
+
+**Promises:**
+
+- If two edits were made apart, and the true time between them is more than both errors together, the later one counts as later.
+- An edit's time is never further from the true time than its error says.
+- An edit counts as later than all those that its maker had seen, also after a restore.
+- An edit counts with the same time for good, also after a restore.
+- A time is never further ahead of the server than `AHEAD`, plus one unit for each edit.
+- If no clock was ever reset, and everyone involved had had contact before they edited, every error is known.
+- An edit made with a good clock isn't dragged away from its true time by an earlier edit of the same device that had a wrong one.
+- A contact never makes a device's error larger.
+
+The first two promises and the last three assume that nobody resets a clock while the device is off.
+
+**Limits:**
+
+- **A reset while a device is off can go unnoticed.** If it's small, or if someone puts the clock right again before the edits are sent, an error can be wrong, and edits can count in the wrong order. "Small" means about what the check allows: half the round trips of both contacts, plus the drift since the earlier one. That allowance grows the longer a device is offline.
+- **An unknown error can spread.** Someone who has just seen an edit with an unknown error, and edits right after it, can get an unknown error too, even with a good clock.
+- **New edits wait** while a device can't measure its clock to within `AHEAD`. They stay on the device until it can.
+
+**Leaves out:** which edit wins (LatestEditWins covers that), a server whose clock is wrong, devices that lie, edits that a device sends on for another one, and whether every edit arrives in the end. The server's `AHEAD` limit is there for devices that lie, so no check here shows that it's needed.
 
 ## What they don't show
 
 - **`last` isn't Balikan's default.** In ConcurrentEdits it means the last edit to *arrive*. Balikan's [README](../README.md) promises that the *latest* edit wins, and only LatestEditWins covers that.
-- **No model covers** how clocks are corrected, or commands that give a different result when they run again.
+- **No model covers** commands that give a different result when they run again.
 - **They don't show that everyone catches up in the end.** Some promises only say what is true once everyone has.
 - **A result covers only the sizes that were checked.** It says nothing certain about larger sizes, or about any program.
 
@@ -92,7 +128,7 @@ You need Java 11 or later, and `tla2tools.jar` from the [TLA+ releases](https://
 TLA2TOOLS_JAR=path/to/tla2tools.jar models/check.sh ConcurrentEdits
 ```
 
-Name one model, or none to check all four. A relative path counts from the folder you're in. These settings are optional:
+Name one model, or none to check all five. A relative path counts from the folder you're in. These settings are optional:
 
 | Setting | What it does | If you leave it out |
 |---|---|---|
@@ -101,7 +137,7 @@ Name one model, or none to check all four. A relative path counts from the folde
 | `META` | The folder for temporary files | The system's own |
 | `JAVA` | Which Java to use | `java` |
 
-LatestEditWins took between 30 and 45 minutes with four workers. RestoredServer is much larger than the others. It took about an hour, and needs several gigabytes of disk space for its temporary files.
+LatestEditWins took between 30 and 45 minutes with four workers, and ClockCorrection 23 minutes. RestoredServer is much larger than the others. It took about an hour, and needs several gigabytes of disk space for its temporary files.
 
 The script prints one line for each check:
 
@@ -128,6 +164,12 @@ These results come from running `check.sh` on the files in this folder on 31 Dec
 | LatestEditWins, with old answers | 2 computers, 3 edits, up to 3 different values: holds, 351,256 states | Only with a restore, as below |
 | LatestEditWins, with 1 restore and old answers | 2 computers, 3 edits, 2 different values: holds, 8,070,492 states | The same size as above: holds, 40,000 runs |
 | LatestEditWins, with 1 restore and simple clocks | 2 computers, 2 edits: holds, 2,140,920 states | The same size as above: holds, 40,000 runs |
+| ClockCorrection, drift | 2 devices, 2 edits, 3 requests: holds, 3,271,438 states. 3 edits, 2 requests: holds, 1,704,792 states | Only with resets and restores, as below |
+| ClockCorrection, drift and 1 reset | 2 devices, 2 edits, 2 requests: holds, 3,776,516 states. 1 device, 2 edits, 3 requests: holds, 3,782,683 states | 3 devices, 4 edits, 8 requests, 1 restore, clocks wrong from the start: holds, 200,000 runs |
+| ClockCorrection, 1 restore | 2 devices, 2 edits, 2 requests, with drift: holds, 1,253,976 states. 4 requests, clocks far ahead or behind, no drift: holds, 11,272,508 states | 3 devices, 5 edits, 8 requests, 1 reset, 2 restores: holds, 200,000 runs |
+| ClockCorrection, drift and large resets while off | 1 device. 2 edits, 1 reset: holds, 2,489,856 states. 1 edit, 2 resets: holds, 1,521,535 states | None |
+
+In ClockCorrection, a clock may drift by 1 in 4, far more than a real one, and a request can take up to the whole run. Every order of events covers 1 to 3 steps of time, and the random runs 5. In the runs with 2 requests, both devices start just after a perfect contact. So does one of the two in the run with 4 requests, and the device in the run with 2 resets. With resets while off, only three of the promises are checked: the order of edits that the maker had seen, the same time for good, and the limit on how far ahead a time may be. Two weaker promises about the error are checked as well. `check.sh` has the exact sizes, and a few smaller runs that aren't listed here.
 
 ConcurrentEdits and GroupedChanges always have two computers. RestoredServer with two computers that make two changes has too many states to try them all, so only random runs cover that.
 
@@ -137,7 +179,10 @@ A promise broke when each of these rules was turned off, so the rules are needed
 - **GroupedChanges:** `ONE`, `ALLWAIT`, `FOLLOW`, `MISSING` and `STAYS`.
 - **RestoredServer:** `KEEP`, `KEEPLONG`, `NEWHISTORY`, `UNIQUE`, `ASIDE`, `INSTEP`, `TOMBSTONES` and `OLDEST`.
 - **LatestEditWins:** `SKIPS`, `ATREAD`, `SHOWN`, `AFTER`, `EACHTOLD`, `LATER`, `COVERED`, `BOTH`, `LATEST`, `TIE`, `SAME`, `DELETION`, `FORGOOD` and `REPORT`. `COVERED` matters only when edits are sent again after a restore.
+- **ClockCorrection:** `ATSEND`, `ONCE`, `MEASURED`, `CLOSE`, `NOTICE`, `BACKWARD`, `DISCARD`, `FROMSEND`, `BEST`, `AFTER`, `WIDER`, `ONEMORE`, `DOUBT`, `NOTFUTURE` and `CAPPED`. For `MEASURED`, `BACKWARD` and `DOUBT`, that was in checks where a clock can be reset while the device is off. A promise also broke when the allowance for drift was 1 in 4, exactly the drift itself. It has to be slightly larger, because the device measures the time with the clock that drifts.
 
 `INORDER` in LatestEditWins is different. With it off, no promise about edits broke with two computers and three edits, but the server had to note skipped numbers too.
+
+`LIMIT` in ClockCorrection, the server's `AHEAD` limit, is different too. With it off, no promise broke with one device and two edits. It's there for devices that lie, and the model has none.
 
 Every situation that the script looks for was reached.

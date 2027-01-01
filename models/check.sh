@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Checks the four models with TLC. Needs Java 11 or later and tla2tools.jar.
-#   TLA2TOOLS_JAR=path/to/tla2tools.jar ./check.sh [RestoredServer|ConcurrentEdits|GroupedChanges|LatestEditWins]
+# Checks the five models with TLC. Needs Java 11 or later and tla2tools.jar.
+#   TLA2TOOLS_JAR=path/to/tla2tools.jar ./check.sh [RestoredServer|ConcurrentEdits|GroupedChanges|LatestEditWins|ClockCorrection]
 # TLC_WORKERS limits the processors (default 1). HEAP sets the memory (default 4g).
 # Random runs are counted for each worker, so more workers do more of them.
 # Every rule is on in the .cfg files. Then each rule is switched off, and its promise must break.
 set -uo pipefail
 only="${1:-}"
 case "$only" in
-  ""|RestoredServer|ConcurrentEdits|GroupedChanges|LatestEditWins) ;;
-  *) echo "no model is called \"$only\": use RestoredServer, ConcurrentEdits, GroupedChanges, LatestEditWins or no name" >&2; exit 1 ;;
+  ""|RestoredServer|ConcurrentEdits|GroupedChanges|LatestEditWins|ClockCorrection) ;;
+  *) echo "no model is called \"$only\": use RestoredServer, ConcurrentEdits, GroupedChanges, LatestEditWins, ClockCorrection or no name" >&2; exit 1 ;;
 esac
 # A relative path counts from where the script was called. A bare name such as java stays as it is.
 from_here() { if [[ "$1" == /* ]]; then echo "$1"; else echo "$PWD/$1"; fi; }
@@ -117,6 +117,43 @@ if wanted LatestEditWins; then m=LatestEditWins
   for w in TwoWindows Skip; do breaks $m "$windows" "WitnessNo$w" "" reached; done
   breaks $m "PCs={1};CLOCKS=TRUE" WitnessNoPastLimit "" reached
   breaks $m "$two;MaxEdits=2;RESENT=TRUE;MaxBack=1" WitnessNoSecondTime "" reached
+fi
+if wanted ClockCorrection; then m=ClockCorrection
+  # `met` starts just after a perfect contact, which leaves more steps for what comes next.
+  one="PCs={1}"; met="MET={1, 2};MaxSteps=2;MaxAsks=2"; three="PCs={1, 2, 3};MaxSteps=5;MaxAsks=8;MaxResets=1"
+  reset="$one;MaxResets=1"; ahead="$one;Starts={40};MaxBack=1"; right="$one;Starts={40};Jumps={40};Rates={0};MaxResets=1"
+  off="$one;OFFRESET=TRUE;Jumps={48}"; found="$off;MET={1};MaxResets=1;MaxEdits=1;MaxSteps=2;AHEAD=40"
+  hidden="$off;MET={1};MaxResets=2;MaxEdits=1"; quick="D=1;PER=1000;Rates={0};MET={1, 2};MaxEdits=4;MaxSteps=1;MaxAsks=2"
+  holds $m "MaxSteps=2"
+  holds $m "$met;MaxResets=1;Jumps={16}"
+  holds $m "$met;MaxBack=1"
+  holds $m "$met;MaxEdits=3"
+  holds $m "Starts={40};MET={2};Rates={0};MaxSteps=1;MaxAsks=4;MaxBack=1"
+  holds $m "$off;MaxResets=1"
+  # The settings in which rules are switched off below. With every rule on, they have to hold.
+  for s in "$reset" "$ahead" "$right" "$found" "$hidden" "$quick"; do holds $m "$s"; done
+  # Nothing here needs LIMIT: it's for devices that lie.
+  holds $m "$one;Starts={0, 40};LIMIT=FALSE"
+  holds $m "$three;MaxEdits=4;Starts={0, 40};STEADY=FALSE;MaxBack=1" 50000
+  holds $m "$three;MaxEdits=5;MET={1, 2, 3};MaxBack=2" 50000
+  for r in CLOSE:StaysKnown NOTFUTURE:StaysKnown DISCARD:ErrorIsTrue NOTICE:ErrorIsTrue FROMSEND:ErrorIsTrue \
+           WIDER:ErrorIsTrue ONEMORE:ErrorIsTrue BEST:NeverWorse AFTER:KnownIsEarlier; do
+    breaks $m "$reset;${r%%:*}=FALSE" "${r##*:}"; done
+  for r in ATSEND ONCE; do breaks $m "$ahead;$r=FALSE" SameTimeAgain; done
+  breaks $m "$right;CAPPED=FALSE" NotDragged
+  for r in DOUBT MEASURED; do breaks $m "$found;$r=FALSE" SentErrorIsTrue; done
+  breaks $m "$hidden;BACKWARD=FALSE" NotTooEarly
+  # The allowance has to be a little more than the drift.
+  breaks $m "$reset;PER=4" ErrorIsTrue
+  breaks $m "$quick;ONEMORE=FALSE" OrderWithinError
+  breaks $m "MET={1, 2};Rates={0};Jumps={16};OFFRESET=TRUE;MaxResets=1;MaxAsks=6" OrderWithinError 1000000 limit
+  breaks $m "MET={1};Rates={0};MaxSteps=0" NotCatching "" limit
+  for w in FirstContact Drift Wait Moved; do breaks $m "$one" "WitnessNo$w" "" reached; done
+  breaks $m "$reset" WitnessNoJumpInside "" reached
+  breaks $m "$one;MET={1};MaxResets=1" WitnessNoDoubt "" reached
+  breaks $m "$one;MaxBack=1" WitnessNoAgain "" reached
+  breaks $m "MET={1, 2}" WitnessNoOrder "" reached
+  breaks $m "MET={1, 2};MaxAsks=6;MaxBack=1" WitnessNoOtherOrder 500000 reached
 fi
 if wanted RestoredServer; then m=RestoredServer
   large="MaxChanges=4;MaxBackups=3;MaxRestores=2;MaxLost=1"
