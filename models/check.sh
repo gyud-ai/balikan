@@ -14,6 +14,9 @@ esac
 from_here() { if [[ "$1" == /* ]]; then echo "$1"; else echo "$PWD/$1"; fi; }
 jar="$(from_here "${TLA2TOOLS_JAR:-$HOME/.local/share/tla/tla2tools.jar}")"
 META="$(from_here "${META:-${TMPDIR:-/tmp}}")"
+# Settings of the caller that could make a check wrong: options that Java adds to every run, where some
+# make TLC stop early and still report success, and CDPATH, which can send `cd` to another folder.
+unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CDPATH
 java="${JAVA:-java}"; [[ "$java" != */* ]] || java="$(from_here "$java")"
 cd "$(dirname "$0")" || exit 1
 [[ -f "$jar" ]] || { echo "tla2tools.jar not found: set TLA2TOOLS_JAR" >&2; exit 1; }
@@ -45,7 +48,7 @@ holds() { # MODEL "K=V" [random runs]
   elif grep -q '^Model checking completed. No error has been found.' <<<"$out"; then
     states="$(sed -nE 's/^[0-9,]+ states generated, ([0-9,]+) distinct states found, 0 states left on queue\.$/\1/p' <<<"$out")"
   fi
-  if grep -q "Error" <<<"$out"; then echo "BROKEN   $1 $2: $(grep -m1 'Error' <<<"$out")"; failed=1
+  if grep -q "^Error:" <<<"$out"; then echo "BROKEN   $1 $2: $(grep -m1 '^Error:' <<<"$out")"; failed=1
   elif [[ "$code" != 0 || -z "$states" ]]; then
     echo "NOT DONE $1 $2: TLC didn't finish (exit status $code): $(tail -1 <<<"$out")"; failed=1
   elif [[ -n "${3:-}" ]]; then echo "holds    $1 $2: $3 random runs for each worker, $states states"

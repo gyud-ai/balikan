@@ -15,13 +15,13 @@ Two computers edit the same record, online and offline. Answers get lost, and th
 
 **Promises:**
 
-- Every edit reaches the server, and everyone who has caught up sees the same values.
+- Once everyone has caught up, every edit has reached the server, and everyone sees the same values.
 - A clash that the `last` policy settled is reported on every computer that catches up while the server still has the report. A restore can erase a report that not everyone has received. If the edits then arrive in another order, there may be no clash to find, and a computer that missed the report never hears about it.
 - Under `wait`, nobody's value is replaced by someone who hadn't seen it.
-- Once a computer has received the answer that its edit waits, the value of that edit is used only if someone decides so. This holds even if a restore erased the other edit, and the clash with it. If that answer was lost before the restore, the value can be used without a decision.
-- An edit that was replaced doesn't come back by itself.
+- If the first answer that a computer receives about its edit is that it waits, the value of that edit is used only if someone decides so. This holds even if a restore erased the other edit, and the clash with it. There are two limits. If that answer was lost before the restore, the value can be used without a decision. And if the edit was accepted at first, and had to wait only after a restore, another restore can let it be used without a decision.
+- While the server knows that an edit was replaced, its value doesn't come back. A restore can undo the replacement, and then the value can be there again.
 
-**Leaves out:** clocks, deletions and who may edit. A restore can undo a decision, and then it's asked for again. After a restore, edits can arrive in another order, so one that was accepted may have to wait. It isn't lost. An edit that waited may also have to wait again, even if nothing clashes with it any more.
+**Leaves out:** clocks, deletions and who may edit. A restore can undo a decision. If the edit then waits again, the decision is asked for again. Within the two limits above, the edit can also be used without one, even if the decision was not to use it. After a restore, edits can arrive in another order, so one that was accepted may have to wait. It isn't lost. An edit that waited may also have to wait again, even if nothing clashes with it any more.
 
 ### GroupedChanges
 
@@ -34,7 +34,7 @@ One change touches several records, while someone else edits one of them. The ex
 - Once a computer has received the answer that its change was accepted, that change is never refused later, though it may have to wait. If the answer was lost and the server was then restored, the change can still be refused.
 - Work isn't refused only because it builds on a change that waits, or on one that a restore undid.
 
-**Leaves out:** deciding about what waits, clocks, and changes that share no record.
+**Leaves out:** deciding about what waits, clocks, and changes that share no record. After a restore, a change that had to wait may go in when it's sent again, unless the first answer that its computer received was that it waits.
 
 ### RestoredServer
 
@@ -44,9 +44,9 @@ The server goes back in time, because a second server takes over or a backup is 
 
 - What was made on a computer that still exists isn't lost.
 - What a computer once received from the server isn't lost while that computer exists.
-- No change runs twice.
+- No change counts twice. A restored server runs again what it lost.
 - A computer that has caught up has exactly the server's records.
-- A deleted record stays deleted while the server has the deletion. If a restore takes the server back to a time after the record was added but before it was deleted, the record is there again. The record is gone again when the server receives that deletion again, or a new one. If the computer that deleted it is lost, its deletion can't be sent again.
+- A deleted record stays deleted while the server has the deletion. If a restore undoes the deletion, the record can be there again: at once, or when the computer that added it sends it again. The record is gone again when the server receives that deletion again, or a new one. If the computer that deleted it is lost, its deletion can't be sent again.
 
 **Leaves out:** edits and conflicts, clocks, who may sync, two servers running at once, and history numbers that repeat.
 

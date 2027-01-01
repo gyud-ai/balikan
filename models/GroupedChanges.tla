@@ -21,8 +21,12 @@
 (*                                                                         *)
 (* Abstractions:                                                           *)
 (*  - Pushing, lost answers, pulling, comparing and restoring are as in    *)
-(*    ConcurrentEdits.tla, with all its rules, under the policy "wait".    *)
-(*  - What waits stays waiting: no decision is made here.                  *)
+(*    ConcurrentEdits.tla, with its rules NAMES, AGAIN and REMEMBER on,    *)
+(*    under the policy "wait".                                             *)
+(*  - No decision is made here, so what waits goes on waiting. Only a      *)
+(*    restore can change that: afterwards the change may go in when it's   *)
+(*    sent again, unless the first answer that its computer received was   *)
+(*    that it waits.                                                       *)
 (*  - What the server saves together arrives together at a computer.       *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets, TLC
@@ -33,7 +37,8 @@ CONSTANTS
                \* back and close folder 2), "move" (move "b" to folder 2), "note"
     ONE,       \* what belongs together is sent as one change; off: as several, one after another
     ALLWAIT,   \* if one of its records clashes, all of it waits; off: the rest goes in
-    FOLLOW,    \* what was made on top of a change that waits, waits too; off: it is refused
+    FOLLOW,    \* a change that doesn't fit, but was made on top of one that waits, waits too; off: it is
+               \* refused
     MISSING,   \* the same if that change is missing since a restore, because its computer hasn't
                \* sent it again yet; off: it is refused
     STAYS      \* an accepted change that no longer fits after a restore waits; off: it is refused
