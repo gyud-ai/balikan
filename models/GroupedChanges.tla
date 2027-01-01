@@ -209,8 +209,9 @@ Spec == Init /\ [][Next]_vars
 Quiet == \A p \in PCs : /\ pc[p].out = <<>> /\ mail[p] = NoMail
                         /\ pc[p].n = srv.n /\ pc[p].hist = srv.hist
 
-\* What belongs together goes in together: never some of it while the rest waits or was refused.
-WholeOrNot == parts = {} /\ \A i, j \in srv.done :
+\* What belongs together goes in together: never some of it while the rest waits, was refused or
+\* hasn't arrived.
+WholeOrNot == parts = {} /\ \A i \in srv.done, j \in 1..count :
     made[i].group = made[j].group /\ srv.res[i] = "applied" => srv.res[j] = "applied"
 
 \* On the server and on every computer, a file is always in an open folder.
