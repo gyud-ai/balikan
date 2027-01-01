@@ -16,5 +16,8 @@ thiserror = "2.0.28"
 missing_docs = "warn"
 unsafe_code = "forbid"
 
+[workspace.lints.rustdoc]
+all = "deny"
+
 [workspace.lints.clippy]
 unwrap_used = "deny"
