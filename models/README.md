@@ -99,7 +99,7 @@ Name one model, or none to check all four. A relative path counts from the folde
 | `META` | The folder for temporary files | The system's own |
 | `JAVA` | Which Java to use | `java` |
 
-LatestEditWins took about 20 minutes with four workers. RestoredServer is much larger than the others. It took about an hour, and needs several gigabytes of disk space for its temporary files.
+LatestEditWins took about 30 minutes with four workers. RestoredServer is much larger than the others. It took about an hour, and needs several gigabytes of disk space for its temporary files.
 
 The script prints one line for each check:
 
@@ -113,7 +113,7 @@ The script prints one line for each check:
 
 ## What was checked
 
-These results come from running `check.sh` on the files in this folder on 31 December 2026, and on 1 January 2027 for ConcurrentEdits and LatestEditWins, with TLC 2.19 from TLA+ tools 1.7.4. "Every order of events" means all of them within that size. Random runs only sample a larger size, and each has up to 60 steps.
+These results come from running `check.sh` on the files in this folder on 31 December 2026 for RestoredServer, and on 1 January 2027 for the others, with TLC 2.19 from TLA+ tools 1.7.4. "Every order of events" means all of them within that size. Random runs only sample a larger size, and each has up to 60 steps.
 
 | Model | Every order of events | Random runs |
 |---|---|---|
@@ -121,9 +121,11 @@ These results come from running `check.sh` on the files in this folder on 31 Dec
 | ConcurrentEdits, `last` | 2 edits, 1 restore: holds, 16,735 states | 5 edits, 2 restores: holds, 60,000 runs |
 | GroupedChanges | 2 changes, 1 restore: holds, 56,855 states. 3 changes, no restore: holds, 162,915 states | 5 changes, 2 restores: holds, 60,000 runs |
 | RestoredServer | 2 computers, 1 change in all: holds, 106,133,720 states. 1 computer, 2 changes: holds, 20,751,352 states. Both with 1 backup, 1 restore and 1 failover | 2 computers, 4 changes, 3 backups, 2 restores, 1 failover, 1 lost computer: holds, 400,000 runs |
-| LatestEditWins | 3 edits, up to 3 different values. 3 computers: holds, 16,970,483 states. 2 computers with 2 windows each: holds, 20,146,250 states | 3 computers with 2 windows each, 5 edits, up to 3 different values: holds, 120,000 runs |
-| LatestEditWins, with simple clocks | 2 computers, 2 edits: holds, 257,928 states. 1 computer with 2 windows, 3 edits: holds, 1,200,076 states | The same size as above: holds, 40,000 runs |
-| LatestEditWins, with 1 restore and old answers | 2 computers, 3 edits, 2 different values: holds, 5,040,530 states | The same size as above: holds, 40,000 runs |
+| LatestEditWins | 3 edits, up to 3 different values. 3 computers: holds, 17,538,563 states. 2 computers with 2 windows each: holds, 20,775,752 states | 3 computers with 2 windows each, 5 edits, up to 3 different values: holds, 120,000 runs |
+| LatestEditWins, with simple clocks | 2 computers, 2 edits: holds, 260,232 states. 1 computer with 2 windows, 3 edits: holds, 1,200,076 states | The same size as above: holds, 40,000 runs |
+| LatestEditWins, with old answers | 2 computers, 3 edits, up to 3 different values: holds, 351,256 states | Only with a restore, as below |
+| LatestEditWins, with 1 restore and old answers | 2 computers, 3 edits, 2 different values: holds, 8,070,492 states | The same size as above: holds, 40,000 runs |
+| LatestEditWins, with 1 restore and simple clocks | 2 computers, 2 edits: holds, 2,140,920 states | The same size as above: holds, 40,000 runs |
 
 ConcurrentEdits and GroupedChanges always have two computers. RestoredServer with two computers that make two changes has too many states to try them all, so only random runs cover that.
 
