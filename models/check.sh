@@ -66,6 +66,7 @@ if wanted ConcurrentEdits; then m=ConcurrentEdits
   breaks $m "NAMES=FALSE" NeverBlind
   breaks $m "AGAIN=FALSE" NothingVanishes
   breaks $m "REPORT=FALSE;POLICY=\"last\"" ClashesReported
+  breaks $m "REMEMBER=FALSE" UsedOnlyIfDecided
   breaks $m "CHECKED=FALSE" NeverBlind
   breaks $m "SETTLES=FALSE;MaxEdits=4;MaxBack=2" NeverTwice 60000
   breaks $m "" NotAskedLater "" limit

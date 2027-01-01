@@ -18,9 +18,10 @@ Two computers edit the same record, online and offline. Answers get lost, and th
 - Every edit reaches the server, and everyone who has caught up sees the same values.
 - A clash that the `last` policy settled is reported on every computer that catches up while the server still has the report. A restore can erase a report that not everyone has received. If the edits then arrive in another order, there may be no clash to find, and a computer that missed the report never hears about it.
 - Under `wait`, nobody's value is replaced by someone who hadn't seen it.
+- Once a computer has received the answer that its edit waits, the value of that edit is used only if someone decides so. This holds even if a restore erased the other edit, and the clash with it. If that answer was lost before the restore, the value can be used without a decision.
 - An edit that was replaced doesn't come back by itself.
 
-**Leaves out:** clocks, deletions and who may edit. A restore can undo a decision, and then it's asked for again. After a restore, edits can arrive in another order, so one that was accepted may have to wait. It isn't lost.
+**Leaves out:** clocks, deletions and who may edit. A restore can undo a decision, and then it's asked for again. After a restore, edits can arrive in another order, so one that was accepted may have to wait. It isn't lost. An edit that waited may also have to wait again, even if nothing clashes with it any more.
 
 ### GroupedChanges
 
@@ -78,7 +79,6 @@ For example, Ana and Ben each save "5" without knowing of each other. Carla sees
 
 - **`last` isn't Balikan's default.** In ConcurrentEdits it means the last edit to *arrive*. Balikan's [README](../README.md) promises that the *latest* edit wins, and only LatestEditWins covers that.
 - **No model covers** how clocks are corrected, or commands that give a different result when they run again.
-- **One rule is untested.** `REMEMBER` in ConcurrentEdits is on in every check. No check turns it off, so nothing shows that it's needed.
 - **They don't show that everyone catches up in the end.** Some promises only say what is true once everyone has.
 - **A result covers only the sizes that were checked.** It says nothing certain about larger sizes, or about any program.
 
@@ -113,7 +113,7 @@ The script prints one line for each check:
 
 ## What was checked
 
-These results come from running `check.sh` on the files in this folder on 31 December 2026, and on 1 January 2027 for LatestEditWins, with TLC 2.19 from TLA+ tools 1.7.4. "Every order of events" means all of them within that size. Random runs only sample a larger size, and each has up to 60 steps.
+These results come from running `check.sh` on the files in this folder on 31 December 2026, and on 1 January 2027 for ConcurrentEdits and LatestEditWins, with TLC 2.19 from TLA+ tools 1.7.4. "Every order of events" means all of them within that size. Random runs only sample a larger size, and each has up to 60 steps.
 
 | Model | Every order of events | Random runs |
 |---|---|---|
@@ -129,7 +129,7 @@ ConcurrentEdits and GroupedChanges always have two computers. RestoredServer wit
 
 A promise broke when each of these rules was turned off, so the rules are needed:
 
-- **ConcurrentEdits:** `NAMES`, `AGAIN`, `CHECKED` and `SETTLES` under `wait`, and `REPORT` under `last`.
+- **ConcurrentEdits:** `NAMES`, `AGAIN`, `REMEMBER`, `CHECKED` and `SETTLES` under `wait`, and `REPORT` under `last`.
 - **GroupedChanges:** `ONE`, `ALLWAIT`, `FOLLOW`, `MISSING` and `STAYS`.
 - **RestoredServer:** `KEEP`, `KEEPLONG`, `NEWHISTORY`, `UNIQUE`, `ASIDE`, `INSTEP`, `TOMBSTONES` and `OLDEST`.
 - **LatestEditWins:** `SKIPS`, `ATREAD`, `SHOWN`, `AFTER`, `EACHTOLD`, `LATER`, `COVERED`, `BOTH`, `LATEST`, `TIE`, `SAME`, `DELETION`, `FORGOOD` and `REPORT`. `COVERED` matters only when edits are sent again after a restore.
