@@ -2,7 +2,7 @@
 
 These are Balikan's first models, written in [TLA+](https://lamport.azurewebsites.net/tla/tla.html). A model describes the rules of syncing, not the code. A tool called TLC then tries out what can happen, such as a lost answer or a restored server, and looks for a case where a promise breaks.
 
-The first three were adapted from earlier private work by gyud.ai, and helped to find out which rules a sync engine needs. **They came before Balikan's own rules, which will differ in places.** LatestEditWins is the first model of a rule made for Balikan. Nothing here says anything about a program.
+The first three were adapted from earlier private work by gyud.ai, and helped to find out which rules a sync engine needs. **They came before Balikan's own rules, which will differ in places.** LatestEditWins is the first model of a rule made for Balikan. None of the models says anything about Balikan's code.
 
 ## What each model covers
 
