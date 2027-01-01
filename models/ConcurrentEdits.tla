@@ -26,11 +26,13 @@
 (*    gives a value of its own, so an edit's number stands for its value.  *)
 (*  - A push carries one edit. Its answer travels apart, and may be lost.  *)
 (*    A pull happens at one moment.                                        *)
-(*  - GoBack puts the server on any earlier state, under a new history     *)
-(*    number that was never used before.                                   *)
+(*  - GoBack puts the server on any earlier state that led to this one,    *)
+(*    under a new history number that was never used before. What an       *)
+(*    earlier restore undid can't be restored.                             *)
 (*  - A computer keeps what it sent for good. No clocks and no access.     *)
-(*  - A decision is made at the server, so a restore can undo it. Then it  *)
-(*    is asked for again.                                                  *)
+(*  - A decision is made at the server, so a restore can undo it. If the   *)
+(*    edit then waits again, the decision is asked for again. But the      *)
+(*    edit may also be used without one, as UsedOnlyIfDecided explains.    *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets, TLC
 
@@ -51,7 +53,7 @@ Nothing == [by |-> 0, f |-> CHOOSE f \in Fields : TRUE, saw |-> {}, base |-> 0, 
 
 VARIABLES
     srv,       \* the server's database
-    snaps,     \* every state it has had since its last restore, oldest first
+    snaps,     \* every state that led to this one, oldest first
     pc,        \* each computer
     mail,      \* the answer on its way to each computer
     deciding,  \* the decisions being made outside: which edit, and about which value
@@ -244,13 +246,14 @@ NeverBlind == blind = {}
 UsedOnlyIfDecided == \A f \in Fields : LET i == srv.fld[f].w IN
     i # 0 /\ made[i].first = "waits" => i \in srv.used
 
-\* What waits is shown on every computer until it is decided.
+\* What waits on the server is shown on every computer.
 WaitingShown == Quiet => \A p \in PCs : Waiting \subseteq pc[p].waiting
 
 \* No clash is found between two edits when the maker of one had seen the other.
 NoNeedlessClash == needless = {}
 
-\* An edit that was replaced doesn't come back by itself.
+\* While the server knows that an edit was replaced, its value doesn't come back. A restore can undo
+\* the replacement, and then the value can be there again.
 NeverTwice == \A f \in Fields : srv.fld[f].w \notin srv.fld[f].past
 
 \* NOT a promise under "wait" with a restore: edits can arrive in another order afterwards, so
