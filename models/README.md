@@ -75,7 +75,7 @@ For example, Ana and Ben each save "5" without knowing of each other. Carla sees
 
 **Why the skipped numbers are needed:** with only the highest number, "I saw edit 2" also says "I saw edit 1". If edit 2 was made in a second window that never showed edit 1, that's false, and edit 1 can be replaced without a report. The model finds this when `SKIPS` is off. With one window for each computer, it never skipped a number.
 
-**Leaves out:** how an edit gets its time from a clock that may be wrong (WitnessedTime covers that), other rules for conflicts, decisions that come later, values that are added up, changes to several records, and how a report reaches its author. After a restore, an edit that arrives again keeps the time and ID it had. The model assumes this, and doesn't show how they are still known. An edit gets its time when it first arrives, so the same edits could get other times if they arrived at other moments. The first promise doesn't compare those cases.
+**Leaves out:** how an edit gets its time from a clock that may be wrong (WitnessedTime covers that), other rules for conflicts, decisions that come later, values that are added up, changes to several records, and how a report reaches its author. After a restore, an edit that arrives again keeps the time and ID it had. The model assumes this, and doesn't show how they are still known. To keep things simple, an edit in this model gets its time when it first arrives, so the same edits could get other times if they arrived at other moments. The first promise doesn't compare those cases. WitnessedTime covers how an edit gets its time before it's sent.
 
 ### WitnessedTime
 
