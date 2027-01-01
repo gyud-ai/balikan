@@ -47,7 +47,7 @@ holds() { # MODEL "K=V" [random runs]
   elif grep -q '^Model checking completed. No error has been found.' <<<"$out"; then
     states="$(sed -nE 's/^[0-9,]+ states generated, ([0-9,]+) distinct states found, 0 states left on queue\.$/\1/p' <<<"$out")"
   fi
-  if grep -q "Error" <<<"$out"; then echo "BROKEN   $1 $2: $(grep -m1 'Error' <<<"$out")"; failed=1
+  if grep -q "^Error:" <<<"$out"; then echo "BROKEN   $1 $2: $(grep -m1 '^Error:' <<<"$out")"; failed=1
   elif [[ "$code" != 0 || -z "$states" ]]; then
     echo "NOT DONE $1 $2: TLC didn't finish (exit status $code): $(tail -1 <<<"$out")"; failed=1
   elif [[ -n "${3:-}" ]]; then echo "holds    $1 $2: $3 random runs for each worker, $states states"
