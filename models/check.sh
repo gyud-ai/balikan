@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Checks the four models with TLC. Needs Java 11 or later and tla2tools.jar.
-#   TLA2TOOLS_JAR=path/to/tla2tools.jar ./check.sh [RestoredServer|ConcurrentEdits|GroupedChanges|LatestEditWins]
+# Checks the five models with TLC. Needs Java 11 or later and tla2tools.jar.
+#   TLA2TOOLS_JAR=path/to/tla2tools.jar ./check.sh [RestoredServer|ConcurrentEdits|GroupedChanges|LatestEditWins|WitnessedTime]
 # TLC_WORKERS limits the processors (default 1). HEAP sets the memory (default 4g).
 # Random runs are counted for each worker, so more workers do more of them.
 # Every rule is on in the .cfg files. Then each rule is switched off, and its promise must break.
 set -uo pipefail
 only="${1:-}"
 case "$only" in
-  ""|RestoredServer|ConcurrentEdits|GroupedChanges|LatestEditWins) ;;
-  *) echo "no model is called \"$only\": use RestoredServer, ConcurrentEdits, GroupedChanges, LatestEditWins or no name" >&2; exit 1 ;;
+  ""|RestoredServer|ConcurrentEdits|GroupedChanges|LatestEditWins|WitnessedTime) ;;
+  *) echo "no model is called \"$only\": use RestoredServer, ConcurrentEdits, GroupedChanges, LatestEditWins, WitnessedTime or no name" >&2; exit 1 ;;
 esac
 # A relative path counts from where the script was called. A bare name such as java stays as it is.
 from_here() { if [[ "$1" == /* ]]; then echo "$1"; else echo "$PWD/$1"; fi; }
@@ -117,6 +117,48 @@ if wanted LatestEditWins; then m=LatestEditWins
   for w in TwoWindows Skip; do breaks $m "$windows" "WitnessNo$w" "" reached; done
   breaks $m "PCs={1};CLOCKS=TRUE" WitnessNoPastLimit "" reached
   breaks $m "$two;MaxEdits=2;RESENT=TRUE;MaxBack=1" WitnessNoSecondTime "" reached
+fi
+if wanted WitnessedTime; then m=WitnessedTime
+  one="PCs={1};Rates={0}"; reset="$one;MaxResets=1"; back="$one;MaxAsks=4;MaxAnswers=4;MaxBack=1"
+  # Two devices need one request more, so their clocks are exact and time passes only with answers.
+  two="ORDERONLY=TRUE;Rates={0};MaxSteps=0;LIMIT=1;MaxAsks=4;MaxAnswers=4"; jump="$two;MaxResets=1;Jumps={40}"
+  clock="$two;MaxBack=1;Skews={40}"
+  large="PCs={1, 2, 3};STEADY=FALSE;MaxEdits=5;MaxSteps=5;MaxAsks=16;MaxAnswers=18;MaxResets=2;MaxBack=2;Jumps={4, 16, 40}"
+  # Edits that come back in another order are rare. Without waits and resets they turn up often enough.
+  restores="Rates={0};MaxSteps=0;TRIES=1;MaxEdits=5;MaxAsks=24;MaxAnswers=26;MaxBack=3"
+  holds $m "PCs={1};MaxAsks=4;MaxAnswers=4"
+  holds $m "PCs={1};MaxResets=1"
+  holds $m "$one;Starts={40}"
+  holds $m "PCs={1};MaxAsks=4;MaxAnswers=4;MaxBack=1"
+  holds $m "$back;MaxSteps=1;Skews={0, 40}"
+  holds $m "$one;TRIES=3;MaxAsks=4;MaxAnswers=4"
+  holds $m "$reset;MaxSteps=1;MaxEdits=3"
+  holds $m "$two"
+  holds $m "$two;MaxAnswers=5;MaxBack=1"
+  holds $m "$jump"
+  holds $m "$clock"
+  holds $m "$clock;TAKES=0;LIMIT=0"
+  holds $m "$two;Rates={1};MaxSteps=1;LIMIT=4"
+  holds $m "$large" 40000
+  holds $m "$large;Skews={0, 40}" 40000
+  holds $m "$large;TRIES=3;LIMIT=8" 40000
+  holds $m "$restores" 40000
+  breaks $m "$one;NAMED=FALSE" TrueBracket
+  breaks $m "$back;ONCE=FALSE" SameTimeAgain
+  breaks $m "$one;CHAIN=FALSE" KnownIsEarlier
+  breaks $m "$reset;BACK=FALSE" GoodClock
+  breaks $m "$one;FASTEST=FALSE" FastestUsed
+  breaks $m "$one;MaxBack=1;Skews={0, 40};SHOWN=FALSE" NeverAhead
+  breaks $m "$clock;HELD=FALSE" KnownIsEarlier
+  breaks $m "$jump;FLOOR=FALSE" KnownIsEarlier
+  breaks $m "$one" OwnDelayIsEnough "" limit
+  for w in UnderWay Chain Wait TwoAtOnce; do breaks $m "$one" "WitnessNo$w" "" reached; done
+  for w in Caught Missed WaitHurt; do breaks $m "$reset" "WitnessNo$w" "" reached; done
+  breaks $m "$reset;Jumps={4}" WitnessNoMissedLater "" reached
+  breaks $m "$back" WitnessNoAgain "" reached
+  breaks $m "$clock" WitnessNoBehind "" reached
+  for w in Across Apart; do breaks $m "$two" "WitnessNo$w" "" reached; done
+  for w in LostSeen OtherOrder; do breaks $m "$restores" "WitnessNo$w" 200000 reached; done
 fi
 if wanted RestoredServer; then m=RestoredServer
   large="MaxChanges=4;MaxBackups=3;MaxRestores=2;MaxLost=1"
